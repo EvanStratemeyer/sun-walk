@@ -150,3 +150,70 @@ Choices made while building unattended, newest at the bottom of each section.
   Unnamed ones are worth a glance: ways 29825269 and 697017103 (BU, 12 levels, south of Comm Ave near CDS) have an old OSM id
   and a LiDAR height of 10-15 m, so they may be an over-tagged level count rather than new buildings.
 - Rejected by rules 2-3 (left as LiDAR): Trinity Church (64 m vs LiDAR median 19 / p95 45), Longwood Galleria (80 m vs LiDAR median 22 / p95 68), Christian Science Publishing Society (48 m vs LiDAR median 20 / p95 39), NW12 Nuclear Reactor Lab (21 m vs LiDAR median 7 / p95 14), Boston Marriott Cambridge (83 m vs LiDAR median 24 / p95 81), One Broadway (83 m vs LiDAR median 19 / p95 70), One Western Avenue (54 m vs LiDAR median 18 / p95 57), Kendall Square Life Science Center (16 m vs LiDAR median 3 / p95 11), W61 MacGregor House (52 m vs LiDAR median 14 / p95 48).
+
+### Step 2: a year of sun maps for the browser
+- **Window: local noon to sunset, every day of the year, 10-minute knots** (the last knot is sunset, floored to the
+  minute; the first is the first knot at or after 12:00 local). That is 27 knots in late December and 51 in late June.
+  The prompt's minimum was sunset−3 h; noon fits the budget. Departures before noon are planned from noon (the page says so).
+- **Quantisation: 4 bits (16 levels, step 1/15)** of the sun fraction. Measured on full-resolution slices of 21 Jun, 21 Dec and 20 Mar
+  (gzip -6 sizes of one day; 21 Dec behaves like Mar, smaller):
+  | layout (gzip) | Mar, noon window, 10 min | Jun, noon, 10 min | Mar, full day, 10 min |
+  |---|---|---|---|
+  | uint8 0..255, time-major | 2.09 MB | 1.92 MB | 3.49 MB |
+  | uint8 0..255, segment-major | 1.39 | 1.01 | 2.28 |
+  | **4-bit, segment-major** | **0.94** | **0.77** | 1.50 |
+  | 3-bit, segment-major | 0.68 | 0.65 | 1.07 |
+  | 4-bit, segment-major, delta-coded in time | 1.00 | 0.86 | 1.56 |
+  Segment-major (each segment's day in a row) compresses best because a segment's sun changes slowly through the day;
+  deltas didn't help. 5-minute knots would double the size (Mar noon window ≈ 1.9 MB > 1.5 MB). Full-day windows fit only at
+  3 bits or 15 minutes. 4 bits is 1/15 ≈ 7% per step: below the noise of the tree model and invisible in route choice
+  (the browser router reproduces the Python one exactly on the same data).
+- **Format:** one gzip file per month-day, `site/data/sun/MM-DD.bin` = 32-byte int32 header (magic `SUN1`, version,
+  n_seg, n_times, first_s, step_s, levels, sunset_s), float32 azimuth and altitude per knot, then
+  uint8[n_seg][n_times]. Times are seconds after 00:00 UTC of the date, so one file serves that calendar date in any
+  year (computed for 2027; sunset moves < 1 min between years; Feb 29 uses Feb 28). The browser gunzips with
+  `DecompressionStream`, and skips that step if a server or CDN already decoded it (it checks the gzip magic bytes).
+  `.bin` rather than `.gz`, so no server sets `Content-Encoding` on its own.
+- Every day is computed (no "every second day"); `manifest.json` lists each day's file, knot count, first knot, sunset,
+  size and hash, plus a `data_version` hash over all data files used for cache-busting.
+- Sun is forced to 0 when the sun is below 0.5° (as before), so the sunset knot is all zero.
+
+### Step 3: browser router
+- **Network export** `site/data/network.bin` (one gzip of 8-byte-aligned typed arrays, layout in the manifest): node x/y
+  as float32 metres from a local origin, segment u/v (int32), length (float32, as in Python), kind, street-name index
+  (names in the manifest), and drawing geometry as delta-coded integer micro-degrees. 4.5 MB raw → 1.7 MB.
+- **Port of `Router.route_nodes`** (refactored out of `Router.route` so both sides share one definition): the same cost,
+  K = 4, 1.6× ellipse pruning (+20 m slack), the same halve-the-weight fallback, a binary heap ordered by (cost, node)
+  exactly like Python's `heapq` of tuples, the CSR adjacency in the same order as the stable argsort in Python, and the
+  same float64 arithmetic. Result: **identical routes, not just within 1%**: 48/48 random walks in the test.
+- Snapping in JS: a quadratic-cubic polynomial fit of lat/lon → UTM metres (max error < 1 mm over the network) and a
+  50 m grid index over outdoor nodes. Ties between co-located corner nodes go to the lower node id; the test only
+  requires the same snap distance.
+- The consistency test (`tests/test_site_router.py`) gives Python the exported float32 node coordinates (used only
+  by the pruning), so both sides prune identically.
+
+### Step 4: page and PWA
+- **Options → w: Shortest 0, Some sun 0.2, Max sun 1** (`scripts.deploy_choose_options`, `out/deploy_options.txt`):
+  on 150 random walks over the whole year, w = 0.2 reaches 70% of the w = 1 sun gain (+12.3 vs +17.6 points of sun)
+  for 30% of its extra distance (+2.5% vs +8.2% on average). Below 0.1 the gain per metre is highest but the gain small;
+  0.3–0.5 add little sun per extra metre.
+- Walkway sun map drawn on one canvas from precomputed Web-Mercator coordinates (no Leaflet layer per segment). Only sunny
+  walkways are drawn below zoom 16, plus shaded ones faintly at 16+. The server-side shadow raster isn't available
+  without a server, so it was dropped from the static app (still in the FastAPI app).
+- On phones the sheet collapses after planning and the map fits the route into the part above the sheet.
+- "Use my location" needs a secure context (https on GitHub Pages, or localhost). Points outside the study-area
+  outline (Boston + Brookline inside the box) are refused with a message.
+- Service worker: shell network-first with a 4 s timeout (new pushes show up on the next online visit), data files
+  cache-first by versioned URL (the last 40 days opened are kept), and OSM tiles network-first with the last 600 kept
+  for offline. No bulk tile prefetching (OSM tile policy).
+- Icon: an original drawing (sun over a winding path on an amber gradient) generated by `scripts.make_icons`: 32, 192,
+  512, a 512 maskable and a 180 apple-touch icon.
+
+### Step 5: publishing
+- `.gitignore` already kept rasters, caches, LiDAR, `.venv`, `.claude/` and logs out; `site/` (including its data) is
+  tracked. No file is over 2 MB.
+- Privacy scan: no secrets, tokens, keys or absolute paths in the tree or history. The commit author email in history
+  is personal and is listed in DEPLOY.md (history not rewritten, as instructed).
+- No local ports in the sandbox (`EPERM`), so the page was exercised in node with a fetch shim serving `site/`, DOM and
+  Leaflet stubs and the real `sw.js` on an in-memory Cache API (`tests/js/page_smoke.js`). No browser screenshot is
+  possible, so `out/deploy_mobile_mock.png` is a matplotlib layout render from real data.

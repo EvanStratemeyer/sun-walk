@@ -1,5 +1,19 @@
 # Performance notes and scaling to all of Boston
 
+## Static web app (GitHub Pages, December 2026)
+
+| item | size / time |
+|---|---|
+| `site/` total | 252 MB (386 files): 250 MB of sun maps, 1.7 MB network, ~0.3 MB app + icons |
+| walk network `network.bin` | 4.5 MB raw → 1.69 MB gzip; gunzip 45 ms + decode/CSR/snap index 17 ms in node |
+| one day's sun map | 0.52–0.91 MB (mean 0.68), 26–51 ten-minute knots, noon → sunset, 4-bit; gunzip+decode 11–17 ms |
+| sun of all 96 k walkways at one minute (for the map) | 1.3 ms |
+| building all 365 days | 28 min (~4.6 s/day, single process) |
+| JS route in node, 1.3 / 2.7 / 4.4 / 6 km walks | ~2 / ~6 / ~16 / ~19 ms median, max 24 ms (`out/deploy_js_bench.txt`) |
+| estimated on a mid-range phone (3–5× slower JS) | ~20–55 ms for 2–3 km, ≤ ~120 ms for the longest walks |
+
+The browser and Python routers give identical routes on the same data (`tests/test_site_router.py`).
+
 ## Expanded area (Back Bay + BU + Allston + North Brookline), December 2026
 
 Same machine (Apple Silicon, 10 cores, 16 GB). Study area ~27 km² of box (~25 km² clipped to Boston + Brookline),

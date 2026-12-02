@@ -1,0 +1,165 @@
+{
+ "checks": [
+  {
+   "name": "service worker precaches the app shell",
+   "ok": true
+  },
+  {
+   "name": "page loads network + manifest",
+   "ok": true,
+   "detail": "Tap the map to set your <b>start</b>, or use your location."
+  },
+  {
+   "name": "default departure = now when the sun is up",
+   "ok": true,
+   "detail": "2026-12-02 15:00"
+  },
+  {
+   "name": "outline drawn and view fitted",
+   "ok": true
+  },
+  {
+   "name": "walkway sun canvas drawn",
+   "ok": true,
+   "detail": "{\"polylines\":0,\"polygons\":1,\"markers\":0,\"paths\":3,\"moveTo\":5157,\"strokes\":3,\"fitBounds\":[[42.329,-71.14],[42.37,-71.068]],\"fitCount\":1,\"fitOpts\":{\"padding\":[10,10]}}"
+  },
+  {
+   "name": "sun info shows sunset",
+   "ok": true,
+   "detail": "Sunset 16:12 · sun maps 12:02–sunset · sun 10° high at 15:00 · trees bare"
+  },
+  {
+   "name": "\"Use my location\" sets the start inside the area",
+   "ok": true,
+   "detail": "Now tap your <b>destination</b>."
+  },
+  {
+   "name": "test can reach the map object",
+   "ok": true
+  },
+  {
+   "name": "tap destination -> route planned",
+   "ok": true,
+   "detail": "Route planned in 10 ms. Tap the map to move the destination."
+  },
+  {
+   "name": "phone: sheet collapses and the map fits the route above it",
+   "ok": true,
+   "detail": "{\"paddingTopLeft\":[30,80],\"paddingBottomRight\":[30,320],\"maxZoom\":17}"
+  },
+  {
+   "name": "stats filled (chosen vs shortest)",
+   "ok": true,
+   "detail": "12% / 10%: +14 m (+1%) for +2 points of sun (259 m vs 221 m in sun)."
+  },
+  {
+   "name": "Shortest option = shortest route",
+   "ok": true
+  },
+  {
+   "name": "Max sun at least as sunny as Some sun",
+   "ok": true,
+   "detail": "{\"short\":{\"dist\":2112,\"sun\":10,\"same\":true,\"note\":\"Shortest route. Pick Some sun or Max sun to trade distance for sunshine.\"},\"some\":{\"dist\":2112,\"sun\":11,\"same\":false,\"note\":\"About the same distance for +1 point of sun (233 m vs 221 m in sun).\"},\"max\":{\"dist\":2126,\"sun\":12,\"same\":false,\"note\":\"+14 m (+1%) for +2 points of sun (259 m vs 221 m in sun).\"}}"
+  },
+  {
+   "name": "option remembered",
+   "ok": true
+  },
+  {
+   "name": "switch day to 2027-03-20: plans with that day's sun map",
+   "ok": true,
+   "detail": "Route planned in 5 ms. Tap the map to move the destination."
+  },
+  {
+   "name": "switch day to 2027-06-21: plans with that day's sun map",
+   "ok": true,
+   "detail": "Route planned in 6 ms. Tap the map to move the destination."
+  },
+  {
+   "name": "\"No sunnier route within 1.6x distance\" shown when the sunny route = shortest",
+   "ok": true,
+   "detail": "<b>No sunnier route within 1.6× distance at this time.</b> Almost every walkway here is in shade now."
+  },
+  {
+   "name": "offline reload: app opens from the cache",
+   "ok": true,
+   "detail": "Tap the map to set your <b>start</b>, or use your location."
+  },
+  {
+   "name": "offline reload: today (21 Jun, cached) is the default day",
+   "ok": true,
+   "detail": "2027-06-21"
+  },
+  {
+   "name": "offline: plan on the cached day works",
+   "ok": true,
+   "detail": "Route planned in 10 ms. Tap the map to move the destination."
+  },
+  {
+   "name": "offline: an uncached day fails with a message",
+   "ok": true,
+   "detail": "Failed to fetch (offline)"
+  },
+  {
+   "name": "after sunset: default is tomorrow, sunset - 60 min",
+   "ok": true,
+   "detail": "2026-12-03 15:12"
+  },
+  {
+   "name": "location outside the area is refused with a message",
+   "ok": true,
+   "detail": "You’re outside the Sun Walk area (Back Bay, Fenway, BU, Allston, North Brookline). Tap the map to choose a start."
+  }
+ ],
+ "timings": {
+  "first_load_ms": 259,
+  "plan_ms_wall": 21,
+  "route_ms": 10
+ },
+ "dec_bu_to_coolidge": {
+  "max_sun": "12%",
+  "shortest": "10%",
+  "dist": "2.13 km · 26 min · arrive 15:26",
+  "note": "+14 m (+1%) for +2 points of sun (259 m vs 221 m in sun)."
+ },
+ "options_dec": {
+  "short": {
+   "dist": 2112,
+   "sun": 10,
+   "same": true,
+   "note": "Shortest route. Pick Some sun or Max sun to trade distance for sunshine."
+  },
+  "some": {
+   "dist": 2112,
+   "sun": 11,
+   "same": false,
+   "note": "About the same distance for +1 point of sun (233 m vs 221 m in sun)."
+  },
+  "max": {
+   "dist": 2126,
+   "sun": 12,
+   "same": false,
+   "note": "+14 m (+1%) for +2 points of sun (259 m vs 221 m in sun)."
+  }
+ },
+ "route_2027-03-20": {
+  "sun": "29%",
+  "shortest": "15%",
+  "dist": "2.17 km · 27 min · arrive 17:56",
+  "note": "+62 m (+3%) for +15 points of sun (635 m vs 310 m in sun)."
+ },
+ "route_2027-06-21": {
+  "sun": "25%",
+  "shortest": "9%",
+  "dist": "2.32 km · 29 min · arrive 18:58",
+  "note": "+203 m (+10%) for +17 points of sun (589 m vs 180 m in sun)."
+ },
+ "sw_data_cache": [
+  "data/network.bin?v=1b2ee9714378",
+  "data/sun/12-02.bin?v=1b2ee9714378",
+  "data/sun/03-20.bin?v=1b2ee9714378",
+  "data/sun/06-21.bin?v=1b2ee9714378",
+  "data/sun/12-03.bin?v=1b2ee9714378"
+ ],
+ "failures": 0
+}

@@ -207,3 +207,61 @@
   The Brookliner, ... Nine candidates rejected (Longwood Galleria, Marriott Cambridge, One Broadway, ...).
 - Patched rasters: `data/dsm_patched.tif`, `data/dsm_bld_patched.tif`; `ShadeModel` uses them by default.
 - `out/deploy_patch_cds.png`: before / after / newly shaded around CDS on 20 Mar 15:30 (walkway sun in the 660 m view 43.9% -> 42.8%).
+
+## Step 2 — a year of sun maps ✅
+- `scripts/build_site_data.py`: **365 daily files `site/data/sun/MM-DD.bin`, noon → sunset every 10 min, 4-bit, segment-major,
+  gzip**. 26–51 knots per day. **Total 249.9 MB, 0.52–0.91 MB per day (mean 0.68 MB)**, built in 28 min on the patched DSM.
+  The whole `site/` is 252 MB (386 files), under the 600 MB budget; no file over 2 MB.
+- Encoding trial (one day, gzip): uint8 time-major 2.09 MB → segment-major 1.39 → 4-bit 0.94 (20 Mar, noon window). 5-min knots
+  or full-day windows would break the 1.5 MB/day target at 4 bits. Table in DECISIONS.md.
+- `manifest.json` (15 kB + outline): per-day knots/first/sunset/size/hash, format notes, router constants, projection fit,
+  `data_version` = hash of all data files.
+- The FastAPI server's 14 sun maps (`data/sunmap/`) were rebuilt on the patched DSM too.
+
+## Step 3 — browser router ✅
+- `site/js/core.js`: network/sun decoding, snapping (polynomial lat/lon → UTM fit, < 1 mm error; grid index), and a port of
+  `Router.route_nodes` (refactored out of `Router.route` in Python so both share one definition). Same cost, K = 4, 1.6×
+  ellipse pruning + weight-halving guard, binary heap ordered like `heapq`, same adjacency order, same float64 maths.
+- **Consistency test `tests/test_site_router.py`**: 48 random walks (300–3000 m, random days of 2026/2027, random times and
+  w) through node vs Python on the same site files: **48/48 identical routes** (the requirement was length within 1%; no
+  near-ties needed). Also snapping (60 points: same snap distance) and sun-file sanity. Report: `out/deploy_js_vs_py.txt`.
+- **Speed in node** (`tests/js/bench.js`, `out/deploy_js_bench.txt`; M-series laptop): 1.3 km walk ~2 ms median; 2.7 km
+  ~6 ms (p90 11); 4.4 km ~16 ms; 6 km ~19 ms (max 24 ms). Loading: gunzip the network 45 ms + decode 17 ms; a day 11–17 ms.
+  **Phone estimate:** a mid-range phone runs JS about 3–5× slower than this laptop, so a typical 2–3 km route takes
+  ~20–55 ms and the longest cross-area walks ~60–120 ms, under the 150 ms target. First load ~0.3 s of CPU plus downloading
+  1.7 MB + ~0.7 MB.
+
+## Step 4 — phone-first page + PWA ✅
+- `site/index.html`, `css/app.css`, `js/app.js`: full-screen Leaflet map, bottom sheet (status, result card, Shortest / Some
+  sun / Max sun, "Use my location", "Set start on map", date + time + Now, sunny-walkway toggle, Clear), 44–46 px tap
+  targets, safe-area insets, a left-hand floating panel on desktop. The sheet collapses after planning on phones, and the
+  map fits the route above it.
+- Options: **Shortest w = 0, Some sun w = 0.2, Max sun w = 1** (`scripts/deploy_choose_options.py`,
+  `out/deploy_options.txt`: w = 0.2 gives +12.3 points of sun for +2.5% distance; w = 1 gives +17.6 points for +8.2%).
+  The result card shows % in sun and distance/time for the chosen route next to the shortest route, plus the extra metres
+  and the sun gained. The "No sunnier route within 1.6× distance at this time" message is kept.
+- Time default: now if before sunset (from noon, the start of the sun maps), otherwise tomorrow at sunset − 60 min.
+- PWA: `manifest.webmanifest` (name "Sun Walk", theme #f59e0b, start_url ./, standalone), icons from `scripts/make_icons.py`
+  (32/192/512, maskable 512, apple-touch 180), `sw.js` (shell network-first, versioned data cache-first, tiles network-first
+  with offline fallback). About panel with how it works, credits, limits and "a fun personal project".
+- FastAPI also serves the static app at `/app/` for local development; the old page at `/` is unchanged.
+
+## Step 5 — ready to publish ✅
+- `.gitignore`: rasters, caches, LiDAR, `.venv`, `.claude/`, logs were already excluded; added node_modules/.DS_Store.
+  `site/` fully tracked, largest file 1.7 MB.
+- Privacy scan (tree + full history): no secrets, tokens, keys or personal paths. **Commit author email in all history is
+  personal** → listed in DEPLOY.md with options (not rewritten).
+- `.github/workflows/pages.yml` (checkout → configure-pages → upload-pages-artifact `site/` → deploy-pages on push to main,
+  plus manual dispatch). `README.md` rewritten for the public. `DEPLOY.md` with the exact steps.
+
+## Step 6 — checks ✅
+- **pytest: 41 passed** (38 before + 3 new site-router tests).
+- **Page JS end-to-end in node** (`tests/js/page_smoke.js`, report `out/deploy_page_smoke.json`), **23/23 checks pass**. A
+  static server on a port isn't possible here (`listen` → EPERM), so a fetch shim serves `site/` and the real `sw.js` runs
+  on an in-memory Cache API: service-worker precache → load (network + manifest, outline, fit, walkway canvas) → default
+  time → "Use my location" → tap destination → plan (11 ms) → sheet collapse + fit → options → option remembered → switch
+  to 20 Mar and 21 Jun (each loads its day) → "No sunnier route…" near sunset in Dec → **offline reload opens from cache
+  and plans on the cached day** → an uncached day fails with a message → after-sunset default (tomorrow 15:12) → location
+  outside the area refused.
+- `out/deploy_mobile_mock.png`: phone-size (390×844) layout render of the first-open and route-planned states, drawn
+  with matplotlib from the real network, sun map and router (no browser available, so not a screenshot).
