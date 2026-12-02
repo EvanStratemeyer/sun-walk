@@ -40,3 +40,9 @@
 - Verified: `tests/test_api.py` (TestClient: page + vendored Leaflet served, /route contract, w=0 equals shortest, ≤1.6×, out-of-area rejected, /api/sun length, overlay PNG). The page's JavaScript was syntax-checked with node and run end-to-end in node against real API responses with a stubbed DOM/Leaflet (load → scrubber colours all 14,951 segments → two clicks → plan → stats table filled).
 - **Not verified in a real browser**: the build sandbox blocks binding a local port (uvicorn: `[Errno 1] operation not permitted`) and launching Chrome, so the UI has not been clicked through by eye. Example routes were rendered through the same `/route` code path instead: `out/m4_route_*.png`, `out/m4_routes.txt`.
 - Snapping: clicks snap to the nearest outdoor network node (mall corridors excluded).
+
+## M5 — extras ✅
+- **Monthly sun maps**: `python -m scripts.build_sunmap --monthly 2026` (21st of each month, 0.2–0.4 s each). The page has a date input plus a "Precomputed dates" picker; any other date is computed on first use (~0.35 s).
+- **Shadow overlay**: `/api/overlay.png?date&time` ray-traces a 600×889 lat/lon-aligned grid (~2 m) so it sits exactly on the Leaflet map (the UTM raster is rotated 1.4° relative to north-up web maps, so it is not reprojected). Shade is semi-transparent dark blue; roofs are left clear. Toggle "shadow raster" in the scrubber panel. Rendering: `out/m5_overlay_2026-12-02.png`, `out/m5_overlay_2026-03-20.png`.
+- **Seasonal picture**: `out/m5_monthly_sun.png`, `out/m5_monthly.txt`. Walkway sun 2 h before sunset peaks around the equinoxes (Mar 32%, Sep 20%), when the sun lines up with the Back Bay grid, and is lowest in Jun (10%). Comm Ave's north side is sunnier Oct–Feb; the south side is sunnier Mar–Sep.
+- **Performance notes and the all-of-Boston plan**: `PERFORMANCE.md`.
