@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/lidar/*.laz
+data/lidar/*.part
+data/cache/
+.claude/
+# derived data (rebuild with the scripts; see README)
+data/*.tif
+data/fallback/
+data/sunmap/
+data/network/
+*.log
