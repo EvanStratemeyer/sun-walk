@@ -52,6 +52,8 @@ def _is_two_sided(d) -> bool:
     hw = _as_list(d.get("highway"))
     if not hw or not all(h in ROAD_TYPES for h in hw):
         return False
+    if set(_as_list(d.get("sidewalk"))) & {"no", "none"}:   # walk the road itself (one centreline)
+        return False
     return not _as_list(d.get("footway"))
 
 
@@ -63,6 +65,30 @@ def _is_indoor(d) -> bool:
         return True
     tun = _as_list(d.get("tunnel"))
     return any(t in ("yes", "building_passage") for t in tun)
+
+
+FOOT_OK = {"yes", "designated", "permissive"}
+
+
+def _excluded(d, street_names=frozenset()) -> bool:
+    """Ways in the OSM walk graph that pedestrians shouldn't be routed along (see DECISIONS.md)."""
+    hw = _as_list(d.get("highway"))
+    foot = set(_as_list(d.get("foot")))
+    if foot & FOOT_OK:
+        return False
+    if "busway" in hw:                       # bus-only roads (Kenmore, Ruggles, Nubian busways)
+        return True
+    if any(h in ("trunk", "trunk_link") for h in hw):
+        # Storrow Drive, the Fenway/Jamaicaway parkways...: no sidewalk unless tagged; the paths beside
+        # them are mapped separately.
+        sw = set(_as_list(d.get("sidewalk")))
+        return not (sw & {"yes", "both", "left", "right"})
+    if "cycleway" in hw:
+        # Shared-use paths (foot=designated) are kept above. A cycleway named after a street is a
+        # sidepath / cycle track next to that street's sidewalk; unnamed untagged ones are ambiguous.
+        n = _name(d)
+        return (not n) or n in street_names
+    return False
 
 
 def _name(d) -> str:
@@ -125,9 +151,17 @@ class Network:
 def build(model=None, log=print) -> Network:
     """Build the segment graph from data/osm_walk.graphml. `model` (ShadeModel) supplies ground
     heights and is used to pull synthetic sides out of buildings."""
+    import networkx as nx
     G = ox.load_graphml(DATA / "osm_walk.graphml")
+    street_names = frozenset()
+    if (DATA / "osm_streets.gpkg").exists():
+        import geopandas as gpd
+        street_names = frozenset(n for n in gpd.read_file(DATA / "osm_streets.gpkg")["name"].dropna() if n)
+    drop = [(u, v, k) for u, v, k, d in G.edges(keys=True, data=True) if _excluded(d, street_names)]
+    G.remove_edges_from(drop)
+    log(f"excluded {len(drop)} directed OSM edges (busways, trunk roads without sidewalks, street-side cycle tracks)")
     G = ox.convert.to_undirected(ox.project_graph(G, to_crs=CRS))
-    G = G.subgraph(max(__import__("networkx").connected_components(G), key=len)).copy()
+    G = G.subgraph(max(nx.connected_components(G), key=len)).copy()
 
     pos = {n: (d["x"], d["y"]) for n, d in G.nodes(data=True)}
     edges = []  # (u, v, geom oriented u->v, data)

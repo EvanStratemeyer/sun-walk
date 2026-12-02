@@ -65,3 +65,12 @@ Choices made while building unattended, newest at the bottom of each section.
 - **Page at 10× the segments**: walkways are drawn as 4 multi-polylines (shade, and sun ≥50/75/90%) on one canvas and regrouped per
   scrub, instead of one Leaflet layer per segment. The shadow raster covers only the visible part of the area (snapped to a
   0.0005° grid, ≤1400 px a side) and refreshes on pan/zoom.
+- **LiDAR per area: 2021 3DEP (`MA_CentralEastern_1_2021`) everywhere.** It covers Brookline and Allston; the only low-coverage
+  250 m blocks are Charles River water. The OSM-buildings fallback is not used anywhere.
+- **Walk network additions/removals**: cycleways where `foot` isn't `no` are fetched. Kept: `foot=yes/designated/permissive`, or
+  a named path whose name isn't a street name. Dropped: unnamed untagged cycleways (ambiguous) and ones named after a street
+  (sidepath cycle tracks next to a sidewalk). Also dropped: `highway=busway` and `trunk`/`trunk_link` without a sidewalk tag
+  (all unless `foot=yes/designated`). Roads with `sidewalk=no` get one centreline, not two synthetic sides.
+  `sidewalk=left/right` roads still get both synthetic sides (simplification).
+- The terrain build prefetches LiDAR in chunks of 256 nodes, so downloaded-but-undecoded tiles can't pile up in memory
+  (7× more data than before).

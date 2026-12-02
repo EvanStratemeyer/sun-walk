@@ -95,3 +95,38 @@
   Esplanade and the Muddy River/Fenway paths are tagged that way. `fetch_osm.py` now also pulls cycleways that don't forbid
   pedestrians; the network builder keeps the shared-use ones (see Step 2).
 - Page: title, starting view fitted to the new bbox, dashed study-area outline instead of the rectangle.
+
+## Step 2 — data ✅
+- **LiDAR: USGS 3DEP `MA_CentralEastern_1_2021` covers the whole expanded area, so no fallback is used anywhere.** Same EPT
+  copy on AWS and the same reader (`sunwalk/ept.py`). 18,076 octree nodes, **709.5 M points** (7× the prototype), binned in
+  ~400 s (download plus decode; a ~3.5 GB cache in `data/cache/ept`, gitignored). The build now writes a coverage check
+  (`data/lidar_coverage.npz`; printed per 250 m block): 96.8% of 1 m cells have a return, and only 8 of 644 blocks are under 50%.
+  **All 8 are open water in the Charles River** (BU Bridge, Mass Ave Bridge basin, Western Ave Bridge), where few returns are
+  expected. Brookline, Allston, BU, Fenway and Back Bay are fully covered by the same 2021 flight.
+  - Rasters: DSM, building-only DSM and DTM, 7150 × 5810, float32, ~90 MB each on disk (deflate), 166 MB each in memory.
+    Max height above ground 262 m (Prudential), ground −7.5…89.8 m (the river bed to the Brookline/Mission Hill hills).
+  - Cross-check: on the old Back Bay grid the new DSM matches the old one to a mean of 3 cm.
+  - The build peaks at ~2–2.5 GB RAM (six 41.5 M-cell work arrays + the nearest-fill index arrays); the machine has 16 GB.
+- **OSM** (`scripts/fetch_osm.py`, Overpass via OSMnx; ~14 min, mostly Overpass queueing): walk graph 16,463 nodes / 44,055
+  directed edges, 24,161 buildings, 7,214 drive-network street centrelines, plus the Boston and Brookline boundaries.
+  - Walk filter = OSMnx `walk` ∪ cycleways that don't forbid pedestrians. `network.build` then drops 326 directed edges:
+    **busways** (Kenmore, Ruggles, Nubian), **trunk roads without a sidewalk tag** (Storrow Drive, Fenway/Jamaicaway
+    parkway carriageways: the paths beside them are mapped), and **street-side cycle tracks** (a `highway=cycleway` named
+    like a street, e.g. Mass Ave or Comm Ave, without `foot=designated`). Shared-use paths (`foot=designated`) stay.
+  - Roads tagged `sidewalk=no` are now walked as one centreline instead of two synthetic sides.
+- **Network**: **102,016 segments, 93,004 nodes, 998 km of walkway, 499,753 sun sample points** (prototype: 14,951 / 145 km),
+  built in 12 s. Riverside paths are in: **9.4 km of the Dr. Paul Dudley White Path** (both banks inside Boston: Esplanade, BU,
+  Lower Allston), the Pierre Lallement path (Southwest Corridor), the Muddy River and Emerald Necklace paths.
+
+  | area | km of walkway | synthetic street sides | mapped sidewalks/paths |
+  |---|---|---|---|
+  | Back Bay | 112 | 4% | 89% |
+  | BU / Kenmore | 34 | 1% | 98% |
+  | Allston | 140 | 6% | 92% |
+  | Brookline | 249 | 13% | 84% |
+  | rest of Boston in the box (Fenway, Longwood, Mission Hill, South End edge) | 464 | 19% | 76% |
+
+  Brookline's sidewalk mapping turned out to be good: 13% of its walkway length relies on the ±6 m synthetic sides.
+- **Sun maps** rebuilt for all 14 previously precomputed dates (21st of every month, 2026-03-20, 2026-12-02): 25 slices ×
+  102,016 segments, **1.5–2.5 s per date**, 0.5–0.9 MB each.
+- Git: the OSM extracts (now 22 MB + 7 MB + 2 MB) are gitignored and untracked; rasters, network and sun maps already were.
