@@ -1,6 +1,6 @@
 # Progress
 
-**Status: M1–M5 complete. Expansion (BU / Allston / North Brookline) in progress — see the Expansion section at the bottom.**
+**Status: M1–M5 complete. Expansion to BU / Allston / North Brookline complete (steps 0–4) — see the Expansion section at the bottom and SUMMARY.md.**
 
 ## M1 — Sun-or-shade engine ✅
 - `sunwalk/sun.py` (pvlib), `sunwalk/shadow.py` (numba ray marcher), `sunwalk/terrain.py`, `sunwalk/ept.py`.

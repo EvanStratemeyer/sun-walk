@@ -104,3 +104,77 @@ These are matplotlib renderings, **not browser screenshots** (see known issues).
    day. Add A* with a 1.6× ellipse bound, vector tiles for the UI, and tiled LiDAR processing. Then
    the same pipeline covers all of Boston (`PERFORMANCE.md` estimates ~2 h of compute and ~2 GB
    of tables).
+
+---
+
+# Expansion: BU, Allston and North Brookline (2 Dec 2026)
+
+All of PROMPT_EXPAND.md is done, with one commit per step (step 0 → 4). **38 tests pass.** The app now covers Back Bay,
+Fenway/Kenmore, BU's Charles River campus, Allston (including Lower Allston to the river) and North Brookline. It runs on
+real 2021 LiDAR everywhere.
+
+## The slider finding (step 0)
+**Not a bug.** `scripts/diag_slider.py` shows the router, API and page all pass the weight through. In March every
+sampled pair's route changes with the slider. On today's date (2 Dec) at sunset−60, 8 of 12 pairs change, but only by a
+sidewalk switch of 1–75 m (the sun is 8° high and ~6% of walkways are lit), which looks identical on the map. A second
+problem made it worse: with K = 20 the slider **saturated at w ≈ 0.25**, so moving it between 0.5 and 1 never changed
+anything, in any season.
+- The page now says **"No sunnier route within 1.6× distance at this time"** whenever the sunny route is segment-for-segment
+  the shortest one (`same_as_shortest` in the `/route` response).
+- The retune for the bigger area (step 3) brought **K down to 4**, which largely fixes the saturation. Pairs now get 3.5
+  distinct routes across the slider (2.1 before), and 29 of 36 still change above w = 0.25 (2 of 36 before).
+
+## Final area and data per area
+- **Box: lat 42.329–42.370, lon −71.140 to −71.068**, clipped to **Boston + Brookline** (no Cambridge; river bridges end
+  mid-river). That is slightly larger than asked, so Brookline Village and the Lower Allston riverfront aren't cut in half.
+  Fenway, Longwood, Mission Hill and the western South End fall inside the box and are included.
+- **Raster**: 1 m, 7150 × 5810 cells (41.5 M, 6.9× before). The buffer is 800 m west (917 m NW), 650 m south, 450 m north
+  and 300 m east, from where an 800 m ray goes between the Dec and Jun sunset azimuths.
+- **LiDAR: USGS 3DEP `MA_CentralEastern_1_2021` for the whole area** (EPT copy on AWS, same reader). It covers Brookline
+  and Allston fully: only 8 of 644 250 m blocks are sparse, and all 8 are Charles River water. **The OSM-buildings fallback
+  is used nowhere.** 710 M points, ~7 min.
+- **OSM**: walk network plus shared-use cycleways, so the **Esplanade / Dr. Paul Dudley White path (9.4 km) and the
+  riverside paths by BU and Lower Allston are routable**, along with the Southwest Corridor, Muddy River and Emerald
+  Necklace paths. Dropped: busways, Storrow Dr / Soldiers Field Rd carriageways, street-side cycle tracks, and roads whose
+  sidewalks are already mapped. Brookline's sidewalk mapping turned out good: only 13% of its walkway length uses the
+  ±6 m synthetic sides (Back Bay 4%, Allston 6%, Fenway/Longwood/rest 19%).
+- **Network**: 96,165 segments, 939 km of walkway (6.5×). Sun maps rebuilt for all 14 precomputed dates (~2 s each).
+
+## Router speed
+The pure-Python router took **~350 ms median (427 ms max) for a 3 km route** on the new graph. Its search now runs in
+**numba**, with exact sun interpolation and 1.6×-ellipse pruning: **~26 ms median (67 ms max)** for 3 km, 8 ms for
+1.2 km. Through the HTTP API: ~30 ms for 1.9 km, 70–85 ms for 4.8 km. The 1.6× guard is kept (now also enforced inside
+the search). Details: PERFORMANCE.md, `out/expand_router_speed.txt`.
+
+## Checks (PROGRESS.md "Step 4", `out/expand_sanity.txt`)
+- Sun falls to 0 toward sunset in every neighbourhood on 20 Mar, 21 Jun and 2 Dec (whole area, 20 Mar: 36% → 16% → 0.6%
+  at −120 / −60 / −10 min).
+- Comm Ave at BU: north side sunnier in Dec and Mar (15% vs 3% at Dec −60), south side in June, the same physics as Back
+  Bay. Beacon St in Brookline: the same pattern, flipping earlier because it runs more SW. Harvard Ave: the west-facing east
+  sidewalk is sunnier on every date.
+- BU → Coolidge Corner, 20 Mar sunset−90: 19% → 30% → 42% sun as w goes 0 → 0.5 → 1 (1868 → 2123 m).
+  Allston → Copley: 8% → 40% → 44% (4760 → 5260 m). On today's date at sunset−60, BU → Coolidge is identical at every w,
+  and the page now says so.
+- Pictures: **`out/expand_shade.png`** (whole area, 20 Mar, an hour before sunset) and `out/expand_route_*.png`
+  (BU→Coolidge, Allston→Copley, Lower Allston→Esplanade, Brookline Village→Kenmore).
+
+## Known issues
+1. **Still not clicked through in a real browser** (sandbox: no local ports, no Chrome). The page JS was run in node against
+   real API responses (load, outline/fit, 96 k segments binned, plan, stats, overlay, "same route" message). Please open it:
+   `.venv/bin/uvicorn sunwalk.app:app --port 8000`.
+2. **K = 4 trades a little sun for a usable slider and the 1.6× cap**: mean sun at w = 1 is 30.0% vs 31.7% at K = 20
+   (where some routes reach 1.63×).
+3. **December near sunset is still bleak** (12% of walkways lit at −60 on 2 Dec), so many routes equal the shortest; that is
+   now shown explicitly.
+4. **Network heuristics**: Soldiers Field Rd and Storrow Dr are excluded by name (their tags look like ordinary roads).
+   "Sidewalks already mapped" is detected geometrically (a footway within 12 m of both sides) and may misfire next to
+   parallel service roads. `sidewalk=left/right` roads still get both synthetic sides. Mid-block crossings aren't checked for
+   legality. Bridges to Cambridge are dead ends mid-river.
+5. **Data age**: the LiDAR is from 2021. Buildings finished since (e.g. BU's Center for Computing & Data Sciences tower, finished
+   in 2022) may be missing or partial. Tree transmittance (0.6 bare / 0.15 in leaf) is still an uncalibrated guess, and
+   North Brookline's tree cover makes it the most sensitive area.
+6. **First-use costs**: a date without a sun map takes ~2.5 s, and a departure outside the sunset−2 h window ~1 s; both are
+   cached afterwards. The server uses ~1 GB of RAM (the rasters are 500 MB of it) and starts in ~5 s.
+7. **Disk**: `data/cache/ept` is 3.5 GB (LiDAR tiles, deletable after the build). `data/old_backbay/` (37 MB, gitignored)
+   holds the prototype's rasters, network and sun maps for comparison and can be deleted. The `m1`–`m5` pictures in `out/`
+   are from the Back Bay build and weren't re-rendered.
