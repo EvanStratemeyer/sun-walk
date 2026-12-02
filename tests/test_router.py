@@ -79,3 +79,15 @@ def test_w0_equals_shortest_path_real_network():
         res = r.route(ll(net, a), ll(net, b), "2026-12-02", "15:00", 0.0)
         assert res["route"]["distance_m"] == pytest.approx(nx.shortest_path_length(G, a, b, weight="w"), abs=0.2)
         assert res["route"]["distance_m"] == res["shortest"]["distance_m"]
+
+
+def test_same_as_shortest_flag():
+    net = two_route_net(1.3)
+    r = Router(net, K=4.0)
+    r._sunmaps["2026-12-02"] = FakeSunMap([0.0, 1.0, 1.0])
+    assert r.route(ll(net, 0), ll(net, 1), "2026-12-02", "15:00", 0.0)["same_as_shortest"] is True
+    assert r.route(ll(net, 0), ll(net, 1), "2026-12-02", "15:00", 1.0)["same_as_shortest"] is False
+    # everything in shade (e.g. December near sunset): nothing to trade, the page must be told
+    r._sunmaps["2026-12-02"] = FakeSunMap([0.0, 0.0, 0.0])
+    res = r.route(ll(net, 0), ll(net, 1), "2026-12-02", "15:00", 1.0)
+    assert res["same_as_shortest"] is True and res["max_detour"] == 1.6

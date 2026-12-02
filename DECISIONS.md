@@ -48,3 +48,8 @@ Choices made while building unattended, newest at the bottom of each section.
 - The shadow overlay is ray-traced on a lat/lon grid instead of reprojecting the UTM raster: simpler, and the overlay lines up exactly.
 - Monthly sun maps use the 21st of each month (solstice/equinox-aligned).
 - Screenshots: the sandbox blocks local port binding and Chrome, so `out/` holds matplotlib renderings produced through the same `/route` code path (FastAPI TestClient), not browser screenshots.
+
+## Expansion (PROMPT_EXPAND.md)
+- **Step 0 slider: no code bug found**, so no regression test of a fix; added the `same_as_shortest` flag + page
+  message instead. The early saturation of the slider (no change above w ≈ 0.25) is left as-is because the spec
+  defines cost as linear in w; documented as a known issue.

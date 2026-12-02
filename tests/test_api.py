@@ -34,6 +34,12 @@ def test_route_endpoint(client):
     body["sun_weight"] = 0.0
     j0 = client.post("/route", json=body).json()
     assert j0["route"]["distance_m"] == j0["shortest"]["distance_m"]
+    assert j0["same_as_shortest"] is True and "same_as_shortest" in j
+
+
+def test_page_explains_identical_routes(client):
+    page = client.get("/").text
+    assert "same_as_shortest" in page and "No sunnier route within" in page
 
 
 def test_route_rejects_outside_area(client):

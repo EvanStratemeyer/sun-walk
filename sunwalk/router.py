@@ -199,10 +199,14 @@ class Router:
                 break
             wk = max(wk / 2, max_detour - 1)
         sunset = sm.sunset
+        same = best.segs == sp.segs
         return {
             "date": sm.date, "depart": pd.Timestamp(t0, unit="s", tz="UTC").tz_convert(TZ).strftime("%H:%M"),
             "sunset": sunset.strftime("%H:%M"), "sun_weight": w, "K": self.K, "effective_wk": wk,
-            "snap_m": [round(ds, 1), round(dd, 1)],
+            "snap_m": [round(ds, 1), round(dd, 1)], "max_detour": max_detour,
+            # True when the sun-weighted search returned exactly the shortest path (the slider had
+            # nothing to trade at this time/place), so the page can say so instead of looking broken.
+            "same_as_shortest": bool(same),
             "route": self._to_json(best, t0),
             "shortest": self._to_json(sp, t0),
         }

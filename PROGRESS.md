@@ -1,6 +1,6 @@
 # Progress
 
-**Status: M1–M5 complete. See SUMMARY.md for the morning overview.**
+**Status: M1–M5 complete. Expansion (BU / Allston / North Brookline) in progress — see the Expansion section at the bottom.**
 
 ## M1 — Sun-or-shade engine ✅
 - `sunwalk/sun.py` (pvlib), `sunwalk/shadow.py` (numba ray marcher), `sunwalk/terrain.py`, `sunwalk/ept.py`.
@@ -48,3 +48,31 @@
 - **Shadow overlay**: `/api/overlay.png?date&time` ray-traces a 600×889 lat/lon-aligned grid (~2 m) so it sits exactly on the Leaflet map (the UTM raster is rotated 1.4° relative to north-up web maps, so it is not reprojected). Shade is semi-transparent dark blue; roofs are left clear. Toggle "shadow raster" in the scrubber panel. Rendering: `out/m5_overlay_2026-12-02.png`, `out/m5_overlay_2026-03-20.png`.
 - **Seasonal picture**: `out/m5_monthly_sun.png`, `out/m5_monthly.txt`. Walkway sun 2 h before sunset peaks around the equinoxes (Mar 32%, Sep 20%), when the sun lines up with the Back Bay grid, and is lowest in Jun (10%). Comm Ave's north side is sunnier Oct–Feb; the south side is sunnier Mar–Sep.
 - **Performance notes and the all-of-Boston plan**: `PERFORMANCE.md`.
+
+---
+
+# Expansion — BU, Allston, North Brookline (PROMPT_EXPAND.md)
+
+## Step 0 — sun slider check ✅ (not a bug)
+`scripts/diag_slider.py` → `out/step0_diag_slider.txt` (12 random pairs × w ∈ {0, 0.1, 0.25, 0.5, 1}, K = 20):
+
+| case | pairs whose route changes with the slider | size of the change |
+|---|---|---|
+| 2 Dec (today), depart 15:12 = sunset−60 | 8/12 | tiny: +1…+75 m, e.g. 4% → 8% sun; 4 pairs identical at every w |
+| 2 Dec, depart 13:30 | 10/12 | real detours, 7% → 29%, 14% → 44% sun |
+| 20 Mar, depart 17:16 | 12/12 | real detours, 26% → 73%, 29% → 68% sun |
+
+- The router, `/route` and the page's JavaScript all pass the weight through correctly (the JS sends `+slider.value` on
+  `change`; the API forwards `sun_weight`; `effective_wk` = 20·w as expected). Routes change in March and at midday
+  in December, so **this is December, not a bug**: on today's date at sunset−60 the sun is 8° high and only ~6% of
+  walkways are lit, so most "sunnier" routes differ from the shortest by a sidewalk switch of a few metres, which
+  looks identical on the map.
+- A second effect makes it look worse: **the slider saturates early.** In every case the route stops changing above
+  w ≈ 0.25 (K = 20 makes shade already cost 3–6× at w = 0.1–0.25). Someone moving the slider between 0.5 and 1
+  sees no change in any season. This follows from the spec's linear formula and is logged as a known issue (a
+  nonlinear slider mapping is the obvious fix; not done here because it changes what `sun_weight` means).
+- **Made visible:** `/route` now returns `same_as_shortest` (segment-for-segment identical) and `max_detour`. When
+  they are identical, the stats box and the hint under the button say "**No sunnier route within 1.6× distance at
+  this time**" (plus "almost every walkway here is in shade now" when the route is under 5% sun), or "Sun
+  preference is 0: showing the shortest route" at w = 0. Tests: `test_same_as_shortest_flag`,
+  `test_page_explains_identical_routes`; the message function was also run in node.

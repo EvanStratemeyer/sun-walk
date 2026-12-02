@@ -182,6 +182,15 @@ function drawRoute(r, faded) {
     .bindTooltip(`${s.name || s.kind} · ${Math.round(s.sun * 100)}% sun · ${s.len} m`, {sticky: true}).addTo(routeLayer));
 }
 
+// When the sunny and shortest routes are identical, say why instead of leaving the user guessing.
+function sameRouteMessage(res) {
+  if (!res.same_as_shortest) return '';
+  if (res.sun_weight <= 0) return '<b>Sun preference is 0</b>: showing the shortest route.';
+  const f = (res.max_detour || 1.6).toFixed(1);
+  return `<b>No sunnier route within ${f}× distance at this time</b> — the sunny route is the shortest route` +
+         (res.route.sun_pct < 5 ? ' (almost every walkway here is in shade now).' : '.');
+}
+
 async function plan() {
   if (!(startM && endM)) return;
   $('plan').disabled = true; setHint('Planning…');
@@ -201,11 +210,12 @@ async function plan() {
       row('In sun', `<b>${R.sun_pct}%</b>`, `${S.sun_pct}%`) +
       row('Sunny metres', `${Math.round(R.sun_m)} m`, `${Math.round(S.sun_m)} m`);
     const extra = R.distance_m - S.distance_m;
-    $('gain').innerHTML = extra < 1 ? 'The shortest route is already the sunniest choice at this setting.' :
+    $('gain').innerHTML = sameRouteMessage(res) ||
       `+${Math.round(extra)} m (${Math.round(100 * extra / S.distance_m)}%) for +${Math.round(R.sun_m - S.sun_m)} m of sun.`;
     $('statwhen').textContent = `${res.date} · depart ${res.depart} · sunset ${res.sunset}`;
     $('stats').style.display = 'block';
-    setHint(`Done. Snapped ${res.snap_m[0]} m / ${res.snap_m[1]} m to the walk network.` +
+    setHint((res.same_as_shortest && res.sun_weight > 0 ? `<b>Same as the shortest route:</b> no sunnier route within ${(res.max_detour || 1.6).toFixed(1)}× distance at ${res.depart}. ` : '') +
+            `Done. Snapped ${res.snap_m[0]} m / ${res.snap_m[1]} m to the walk network.` +
             (res.effective_wk < res.sun_weight * res.K - 1e-9 ? ' (Sun weight reduced to keep the detour ≤1.6×.)' : ''));
     $('scrubber').value = toMin(res.depart); scheduleShade();
   } catch (e) { setHint(e.message, true); }
