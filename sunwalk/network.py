@@ -1,0 +1,322 @@
+"""Walkable segment graph with both sides of the street.
+
+Source: the OSM walking network (OSMnx). In Back Bay most sidewalks are mapped as separate
+`footway=sidewalk` ways with `footway=crossing` links, so they are used as-is ("single-sided"
+ways). Roads that still appear in the walk network without separately mapped sidewalks
+(residential/primary/... centrelines) are expanded into two synthetic sides, offset ~6 m left
+and right of the centreline, joined by crossing edges at every intersection and mid-block
+every ~100 m.
+
+Intersections use a "corner" model: incident ways at an OSM node are sorted by angle and each
+gap between two consecutive ways is a corner. A side of a two-sided road attaches to the corner
+on its side; crossing a two-sided road links the two corners either side of it; single-sided
+ways (sidewalks, paths) merge the corners around them.
+
+Every walkable piece is cut into ~10 m segments; each segment carries sample points every ~2 m
+used for the sun map.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import osmnx as ox
+from shapely.geometry import LineString, Point
+from shapely.ops import substring
+
+from .config import CRS, DATA, MIDBLOCK_CROSSING, SEGMENT_LEN, SIDE_OFFSET
+
+NETWORK_PATH = DATA / "network" / "segments.npz"
+
+ROAD_TYPES = {"residential", "primary", "secondary", "tertiary", "unclassified", "living_street",
+              "trunk", "primary_link", "secondary_link", "tertiary_link", "trunk_link", "road"}
+INDOOR_TYPES = {"corridor"}
+
+KIND_PATH, KIND_SIDE, KIND_CROSS, KIND_INDOOR = 0, 1, 2, 3
+KIND_NAMES = {KIND_PATH: "sidewalk/path", KIND_SIDE: "street side", KIND_CROSS: "crossing", KIND_INDOOR: "indoor"}
+
+SAMPLE_SPACING = 2.0
+
+
+def _as_list(v):
+    if isinstance(v, list):
+        return v
+    if v is None or (isinstance(v, float) and math.isnan(v)):
+        return []
+    return [v]
+
+
+def _is_two_sided(d) -> bool:
+    hw = _as_list(d.get("highway"))
+    if not hw or not all(h in ROAD_TYPES for h in hw):
+        return False
+    return not _as_list(d.get("footway"))
+
+
+def _is_indoor(d) -> bool:
+    hw = _as_list(d.get("highway"))
+    if any(h in INDOOR_TYPES for h in hw):
+        return True
+    if "indoor" in _as_list(d.get("footway")):
+        return True
+    tun = _as_list(d.get("tunnel"))
+    return any(t in ("yes", "building_passage") for t in tun)
+
+
+def _name(d) -> str:
+    n = _as_list(d.get("name"))
+    return str(n[0]) if n else ""
+
+
+class _UF:
+    def __init__(self):
+        self.p = {}
+
+    def find(self, a):
+        self.p.setdefault(a, a)
+        while self.p[a] != a:
+            self.p[a] = self.p[self.p[a]]
+            a = self.p[a]
+        return a
+
+    def union(self, a, b):
+        ra, rb = self.find(a), self.find(b)
+        if ra != rb:
+            self.p[rb] = ra
+
+
+@dataclass
+class Network:
+    u: np.ndarray            # (S,) int32 node index
+    v: np.ndarray            # (S,) int32
+    length: np.ndarray       # (S,) float32 metres
+    kind: np.ndarray         # (S,) uint8
+    name: np.ndarray         # (S,) object street name ('' if none)
+    geom_off: np.ndarray     # (S+1,) int32 offsets into geom_xy
+    geom_xy: np.ndarray      # (P, 2) float64 projected coordinates
+    node_xy: np.ndarray      # (N, 2)
+    smp_seg: np.ndarray      # (M,) int32 segment of each sample point
+    smp_xy: np.ndarray       # (M, 2)
+    smp_z: np.ndarray        # (M,) ground elevation
+
+    @property
+    def n_seg(self):
+        return len(self.u)
+
+    @property
+    def n_nodes(self):
+        return len(self.node_xy)
+
+    def coords(self, i) -> np.ndarray:
+        return self.geom_xy[self.geom_off[i]:self.geom_off[i + 1]]
+
+    def save(self, path: Path = NETWORK_PATH):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(path, **{k: getattr(self, k) for k in self.__dataclass_fields__})
+
+    @classmethod
+    def load(cls, path: Path = NETWORK_PATH) -> "Network":
+        z = np.load(path, allow_pickle=True)
+        return cls(**{k: z[k] for k in cls.__dataclass_fields__})
+
+
+def build(model=None, log=print) -> Network:
+    """Build the segment graph from data/osm_walk.graphml. `model` (ShadeModel) supplies ground
+    heights and is used to pull synthetic sides out of buildings."""
+    G = ox.load_graphml(DATA / "osm_walk.graphml")
+    G = ox.convert.to_undirected(ox.project_graph(G, to_crs=CRS))
+    G = G.subgraph(max(__import__("networkx").connected_components(G), key=len)).copy()
+
+    pos = {n: (d["x"], d["y"]) for n, d in G.nodes(data=True)}
+    edges = []  # (u, v, geom oriented u->v, data)
+    for u, v, k, d in G.edges(keys=True, data=True):
+        g = d.get("geometry")
+        if g is None:
+            g = LineString([pos[u], pos[v]])
+        else:
+            c = np.asarray(g.coords)
+            if np.hypot(*(c[0] - pos[u])) > np.hypot(*(c[-1] - pos[u])):
+                g = LineString(c[::-1])
+        if g.length < 0.05:
+            continue
+        edges.append((u, v, g, d))
+
+    # bulding mask to keep synthetic sides out of buildings
+    def in_building(x, y):
+        if model is None:
+            return np.zeros(np.shape(x), bool)
+        return (model.dsm_bld.sample(x, y) - model.dtm.sample(x, y)) > 2.5
+
+    # ---- choose side offsets for two-sided edges
+    offsets = {}
+    for ei, (u, v, g, d) in enumerate(edges):
+        if not _is_two_sided(d):
+            continue
+        xs, ys = _sample(g, 4.0)
+        best = None
+        for off in (SIDE_OFFSET, 4.5, 3.0):
+            bad = 0
+            for sgn in (1, -1):
+                o = g.offset_curve(sgn * off)
+                if o.is_empty or o.length == 0:
+                    bad += 1
+                    continue
+                ox_, oy_ = _sample(o, 4.0)
+                bad += in_building(ox_, oy_).mean()
+            if best is None or bad < best[1] - 1e-9:
+                best = (off, bad)
+            if bad < 0.1:
+                break
+        offsets[ei] = best[0]
+
+    # ---- incident lists and corners
+    inc = {n: [] for n in G.nodes}
+    for ei, (u, v, g, d) in enumerate(edges):
+        c = np.asarray(g.coords)
+        inc[u].append((_bearing_out(g, True), ei, "u"))
+        inc[v].append((_bearing_out(g, False), ei, "v"))
+
+    uf = _UF()
+    attach = {}     # (ei, end, side) -> corner key ; side in ('L','R','S')
+    node_cross = []  # (corner_a, corner_b, ei, end, n)
+    for n, lst in inc.items():
+        lst.sort()
+        k = len(lst)
+        for j, (_, ei, end) in enumerate(lst):
+            cj, cprev = (n, j), (n, (j - 1) % k)
+            uf.find(cj)
+            if ei in offsets:
+                left, right = (cj, cprev) if end == "u" else (cprev, cj)
+                attach[(ei, end, "L")] = left
+                attach[(ei, end, "R")] = right
+                node_cross.append((cprev, cj, ei, end, n))
+            else:
+                uf.union(cprev, cj)
+                attach[(ei, end, "S")] = cj
+
+    node_ids: dict = {}
+    node_xy: list = []
+
+    def nid(key, xy):
+        if key not in node_ids:
+            node_ids[key] = len(node_xy)
+            node_xy.append(xy)
+        return node_ids[key]
+
+    def corner(key):
+        r = uf.find(key)
+        return nid(("c", r), pos[r[0]])
+
+    S_u, S_v, S_len, S_kind, S_name, S_geom = [], [], [], [], [], []
+
+    def add_seg(a, b, geom: LineString, kind, name, length=None):
+        if a == b and (length or geom.length) < 0.5:
+            return
+        S_u.append(a); S_v.append(b); S_kind.append(kind); S_name.append(name)
+        S_len.append(float(length if length is not None else geom.length))
+        S_geom.append(np.asarray(geom.coords))
+
+    for ei, (u, v, g, d) in enumerate(edges):
+        L = g.length
+        n = max(1, int(round(L / SEGMENT_LEN)))
+        cuts = [L * i / n for i in range(n + 1)]
+        pieces = [substring(g, cuts[i], cuts[i + 1]) for i in range(n)]
+        name = _name(d)
+        if ei not in offsets:
+            kind = KIND_INDOOR if _is_indoor(d) else KIND_PATH
+            a = corner(attach[(ei, "u", "S")])
+            for i, p in enumerate(pieces):
+                b = corner(attach[(ei, "v", "S")]) if i == n - 1 else nid(("e", ei, i + 1), tuple(p.coords[-1]))
+                add_seg(a, b, p, kind, name)
+                a = b
+            continue
+        off = offsets[ei]
+        side_nodes = {}
+        for side, sgn in (("L", 1.0), ("R", -1.0)):
+            a = corner(attach[(ei, "u", side)])
+            ids = [a]
+            for i, p in enumerate(pieces):
+                o = p.offset_curve(sgn * off)
+                if o.is_empty or o.geom_type != "LineString" or o.length == 0:
+                    o = p
+                if i == n - 1:
+                    b = corner(attach[(ei, "v", side)])
+                else:
+                    b = nid(("e", ei, side, i + 1), tuple(o.coords[-1]))
+                add_seg(a, b, o, KIND_SIDE, name, length=p.length)
+                ids.append(b)
+                a = b
+            side_nodes[side] = ids
+        # mid-block crossings every ~100 m (not within 40 m of either end)
+        target = MIDBLOCK_CROSSING
+        while target < L - 40:
+            i = int(round(target / (L / n)))
+            if 0 < i < n and cuts[i] > 40:
+                pt = g.interpolate(cuts[i])
+                nb = _normal(g, cuts[i])
+                geom = LineString([(pt.x + nb[0] * off, pt.y + nb[1] * off), (pt.x - nb[0] * off, pt.y - nb[1] * off)])
+                add_seg(side_nodes["L"][i], side_nodes["R"][i], geom, KIND_CROSS, name)
+            target += MIDBLOCK_CROSSING
+
+    # crossings of two-sided roads at intersections
+    for ca, cb, ei, end, n in node_cross:
+        a, b = corner(ca), corner(cb)
+        if a == b:
+            continue
+        u, v, g, d = edges[ei]
+        off = offsets[ei]
+        s = min(3.0, g.length / 2)
+        t = s if end == "u" else g.length - s
+        pt = g.interpolate(t)
+        nb = _normal(g, t)
+        geom = LineString([(pt.x + nb[0] * off, pt.y + nb[1] * off), (pt.x - nb[0] * off, pt.y - nb[1] * off)])
+        add_seg(a, b, geom, KIND_CROSS, _name(d), length=2 * off)
+
+    # samples
+    smp_seg, smp_x, smp_y = [], [], []
+    for i, c in enumerate(S_geom):
+        xs, ys = _sample(LineString(c), SAMPLE_SPACING)
+        smp_seg.append(np.full(len(xs), i, np.int32)); smp_x.append(xs); smp_y.append(ys)
+    smp_seg = np.concatenate(smp_seg)
+    smp_xy = np.column_stack([np.concatenate(smp_x), np.concatenate(smp_y)])
+    smp_z = model.ground(smp_xy[:, 0], smp_xy[:, 1]) if model is not None else np.zeros(len(smp_seg))
+
+    off = np.zeros(len(S_geom) + 1, np.int64)
+    off[1:] = np.cumsum([len(c) for c in S_geom])
+    net = Network(u=np.array(S_u, np.int32), v=np.array(S_v, np.int32), length=np.array(S_len, np.float32),
+                  kind=np.array(S_kind, np.uint8), name=np.array(S_name, dtype=object), geom_off=off,
+                  geom_xy=np.concatenate(S_geom), node_xy=np.array(node_xy, float),
+                  smp_seg=smp_seg, smp_xy=smp_xy, smp_z=smp_z.astype(np.float32))
+    log(f"network: {len(edges)} OSM ways ({len(offsets)} two-sided), {net.n_seg:,} segments, "
+        f"{net.n_nodes:,} nodes, {len(smp_seg):,} sample points, {net.length.sum() / 1000:.1f} km")
+    return net
+
+
+def _sample(line, spacing):
+    L = line.length
+    n = max(1, int(round(L / spacing)))
+    d = (np.arange(n) + 0.5) * L / n
+    pts = [line.interpolate(t) for t in d]
+    return np.array([p.x for p in pts]), np.array([p.y for p in pts])
+
+
+def _bearing_out(g: LineString, from_start: bool) -> float:
+    """Math angle (rad, CCW from east) of the way leaving its start (or end) node."""
+    L = g.length
+    s = min(5.0, L)
+    if from_start:
+        a, b = g.interpolate(0), g.interpolate(s)
+    else:
+        a, b = g.interpolate(L), g.interpolate(L - s)
+    return math.atan2(b.y - a.y, b.x - a.x)
+
+
+def _normal(g: LineString, t: float):
+    """Unit left normal of the line at distance t."""
+    L = g.length
+    a, b = g.interpolate(max(0, t - 1)), g.interpolate(min(L, t + 1))
+    dx, dy = b.x - a.x, b.y - a.y
+    h = math.hypot(dx, dy) or 1.0
+    return -dy / h, dx / h

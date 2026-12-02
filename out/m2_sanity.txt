@@ -1,0 +1,32 @@
+== 2026-12-02  (sunset 16:12) — length-weighted sun fraction of walkways in the bbox
+   14:12 13.3% | 14:27 12.7% | 14:42 11.7% | 14:57  9.0% | 15:12  5.9% | 15:27  3.2% | 15:42  1.4% | 15:57  0.6% | 16:12  0.0%
+   monotone decrease toward sunset: YES
+   Commonwealth Avenue  north side  7.3% vs south side  1.6% (window mean; first hour 14.2% vs  3.1%; 192/206 segs)  -> north sunnier ✔
+   Boylston Street      north side  4.7% vs south side  3.7% (window mean; first hour  8.4% vs  7.0%; 230/223 segs)  -> north sunnier ✔
+   Newbury Street       north side  3.8% vs south side  1.3% (window mean; first hour  6.9% vs  2.3%; 154/155 segs)  -> north sunnier ✔
+   Beacon Street        north side  7.0% vs south side  4.6% (window mean; first hour 12.9% vs  8.3%; 228/268 segs)  -> north sunnier ✔
+   Marlborough Street   north side  2.3% vs south side  0.3% (window mean; first hour  4.4% vs  0.5%; 170/164 segs)  -> north sunnier ✔
+== 2026-03-20  (sunset 18:56) — length-weighted sun fraction of walkways in the bbox
+   16:56 31.4% | 17:11 27.6% | 17:26 21.8% | 17:41 16.3% | 17:56 11.0% | 18:11  5.6% | 18:26  2.7% | 18:41  1.2% | 18:56  0.0%
+   monotone decrease toward sunset: YES
+   Commonwealth Avenue  north side 17.1% vs south side 33.7% (window mean; first hour 33.0% vs 63.4%; 192/206 segs)  -> south sunnier ✘
+   Boylston Street      north side 14.2% vs south side 31.3% (window mean; first hour 27.6% vs 53.9%; 230/223 segs)  -> south sunnier ✘
+   Newbury Street       north side 16.8% vs south side 26.2% (window mean; first hour 34.4% vs 45.5%; 154/155 segs)  -> south sunnier ✘
+   Beacon Street        north side 12.2% vs south side 25.2% (window mean; first hour 24.7% vs 44.8%; 228/268 segs)  -> south sunnier ✘
+   Marlborough Street   north side 11.8% vs south side 18.2% (window mean; first hour 24.4% vs 32.9%; 170/164 segs)  -> south sunnier ✘
+== 2026-06-21  (sunset 20:24) — length-weighted sun fraction of walkways in the bbox
+   18:24 10.0% | 18:39  7.5% | 18:54  5.3% | 19:09  3.6% | 19:24  2.4% | 19:39  1.7% | 19:54  0.9% | 20:09  0.5% | 20:24  0.0%
+   monotone decrease toward sunset: YES
+   Commonwealth Avenue  north side  0.9% vs south side  4.1% (window mean; first hour  1.8% vs  8.1%; 192/206 segs)  -> south sunnier ✘
+   Boylston Street      north side  1.3% vs south side  6.9% (window mean; first hour  2.1% vs 12.4%; 230/223 segs)  -> south sunnier ✘
+   Newbury Street       north side  0.0% vs south side  2.5% (window mean; first hour  0.0% vs  5.2%; 154/155 segs)  -> south sunnier ✘
+   Beacon Street        north side  1.2% vs south side  2.0% (window mean; first hour  2.0% vs  3.8%; 228/268 segs)  -> south sunnier ✘
+   Marlborough Street   north side  0.0% vs south side  0.4% (window mean; first hour  0.0% vs  0.7%; 170/164 segs)  -> south sunnier ✘
+== 2026-09-21  (sunset 18:43) — length-weighted sun fraction of walkways in the bbox
+   16:43 20.4% | 16:58 16.6% | 17:13 12.4% | 17:28  9.0% | 17:43  5.5% | 17:58  2.7% | 18:13  1.7% | 18:28  0.9% | 18:43  0.0%
+   monotone decrease toward sunset: YES
+   Commonwealth Avenue  north side  7.6% vs south side 25.7% (window mean; first hour 14.8% vs 51.4%; 192/206 segs)  -> south sunnier ✘
+   Boylston Street      north side  7.6% vs south side 20.1% (window mean; first hour 15.4% vs 35.3%; 230/223 segs)  -> south sunnier ✘
+   Newbury Street       north side  9.4% vs south side  9.6% (window mean; first hour 19.2% vs 17.2%; 154/155 segs)  -> south sunnier ✘
+   Beacon Street        north side  3.7% vs south side  9.3% (window mean; first hour  7.7% vs 17.0%; 228/268 segs)  -> south sunnier ✘
+   Marlborough Street   north side  2.9% vs south side  3.2% (window mean; first hour  6.0% vs  6.1%; 170/164 segs)  -> south sunnier ✘

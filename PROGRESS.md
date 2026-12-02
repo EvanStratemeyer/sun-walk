@@ -10,3 +10,17 @@
   13:12 10%/27% · 13:42 8%/25% · 14:12 7%/23% · 14:42 6%/21% · 15:12 3%/14% · 15:42 1%/4% · 16:12 0%/0% — drops toward sunset ✔.
   Same for 20 Mar: 23%→0% (52%→0% without trees); 21 Jun: 20%→0% (45%→0%).
 - Observation: in December at sunset−60 min the sun is 8° high and ~20° off the axis of the Back Bay grid, so 20 m rowhouses shade nearly every street. Only corridors aligned with the sun (the Pike, the Southwest Corridor, Huntington Ave edges) and the river are sunny.
+
+## M2 — Precomputed sun map ✅
+- `sunwalk/network.py` builds the walkable segment graph: **14,951 segments (~10 m), 13,561 nodes, 145 km, 72,639 sample points** (every ~2 m) in 1.8 s.
+  - Back Bay's sidewalks are mapped in OSM as separate `footway=sidewalk` ways (129 km incl. paths) with mapped crossings, so they are used directly — that already gives both sides of every major street.
+  - Road centrelines without mapped sidewalks (7.5 km: Huntington Ave, courts, small streets) are split into two synthetic sides at ±6 m (pulled in to 4.5/3 m where 6 m lands inside a building), joined by crossings at each intersection (corner model) and mid-block every ~100 m (171 crossing segments).
+  - Indoor corridors (Prudential/Copley Place malls, 6.9 km) are routable but always shade.
+- `sunwalk/sunmap.py`: sun fraction per segment every 5 min from sunset−120 to sunset (25 slices), uint8, `data/sunmap/<date>.npz` (~0.1 MB). **0.2–0.5 s per date** (numba, parallel). Times outside the window are computed on demand.
+- `python -m scripts.build_sunmap [dates] [--monthly YEAR]`, `python -m scripts.sanity_m2`, `python -m scripts.m2_render <date>`.
+- Images: `out/m2_sunmap_2026-12-02.png`, `out/m2_sunmap_2026-03-20.png`. Report: `out/m2_sanity.txt`.
+
+### Sanity checks (out/m2_sanity.txt)
+- **Sunny fraction drops toward sunset — YES on all four dates tested.** 2 Dec: 13.3% (14:12) → 5.9% (15:12) → 0.6% (15:57) → 0%. 20 Mar: 31% → 0%. 21 Jun: 10% → 0%. 21 Sep: 20% → 0%.
+- **North vs south side of the east–west streets — north is sunnier on 2 Dec for all five streets** (window means: Comm Ave 7.3% vs 1.6%, Boylston 4.7% vs 3.7%, Newbury 3.8% vs 1.3%, Beacon 7.0% vs 4.6%, Marlborough 2.3% vs 0.3%).
+- **Caveat, and it is physics, not a bug:** in March, June and September the *south* side is sunnier (e.g. 20 Mar Comm Ave 17% vs 34%). The Back Bay grid is rotated: Comm Ave runs at 255.5°, Boylston/Newbury/Beacon at ~252°. In December the late sun is at 218–240° azimuth, i.e. south of the street axis, so it shines over the south-side buildings onto the north sidewalk. From the equinox to summer the late sun is at 250–303°, north of the axis, so the north-side buildings shade their own sidewalk and the south side (north-facing façades' sidewalk) is lit. Around the equinox the sun lines up with the streets ("Back Bay-henge") and long stretches are lit on both sides.
