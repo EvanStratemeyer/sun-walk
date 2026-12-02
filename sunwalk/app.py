@@ -206,6 +206,10 @@ def overlay_bounds(s: float | None = None, w: float | None = None, n: float | No
 
 # ------------------------------------------------------------------ static page
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
+# The static, server-free version of the app (what GitHub Pages serves) at /app/ for local development.
+_SITE = STATIC.parent / "site"
+if _SITE.exists():
+    app.mount("/app", StaticFiles(directory=_SITE, html=True), name="site")
 
 
 @app.get("/")

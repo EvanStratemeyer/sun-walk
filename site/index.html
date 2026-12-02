@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sun Walk</title>
+<meta name="description" content="Find the sunniest walking route in Back Bay, Fenway, BU, Allston and North Brookline, using real building and tree shadows.">
+<meta name="theme-color" content="#f59e0b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Sun Walk">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="map" aria-label="Map"></div>
+
+<div id="topbar">
+  <div class="chip"><img src="icons/icon-32.png" alt="" width="20" height="20"> Sun Walk</div>
+  <button id="aboutBtn" class="round" aria-label="About Sun Walk">i</button>
+</div>
+
+<section id="sheet" aria-label="Plan a walk">
+  <button id="handle" aria-label="Show or hide controls"><span></span></button>
+  <div id="msg" role="status" aria-live="polite">Loading the walk network…</div>
+
+  <div id="result" hidden>
+    <div class="cmp">
+      <div class="col main">
+        <div class="lbl" id="resLabel">Max sun</div>
+        <div class="big"><span id="resSun">–</span><small> in sun</small></div>
+        <div class="sub" id="resDist">–</div>
+      </div>
+      <div class="col">
+        <div class="lbl">Shortest</div>
+        <div class="big muted"><span id="shSun">–</span><small> in sun</small></div>
+        <div class="sub" id="shDist">–</div>
+      </div>
+    </div>
+    <div id="resNote" class="note"></div>
+  </div>
+
+  <div class="seg" role="radiogroup" aria-label="Route preference">
+    <button role="radio" data-opt="short" aria-checked="false">Shortest</button>
+    <button role="radio" data-opt="some" aria-checked="false">Some sun</button>
+    <button role="radio" data-opt="max" aria-checked="true">Max sun</button>
+  </div>
+
+  <div class="more">
+    <div class="row">
+      <button id="locate" class="btn">◎ Use my location</button>
+      <button id="pickStart" class="btn ghost">Set start on map</button>
+    </div>
+    <div class="row when">
+      <label>Date<input type="date" id="date" required></label>
+      <label>Leave at<input type="time" id="time" step="60" required></label>
+      <button id="now" class="btn ghost narrow">Now</button>
+    </div>
+    <div id="sunInfo" class="small"></div>
+    <div class="row foot">
+      <label class="check"><input type="checkbox" id="showSun" checked> Sunny walkways</label>
+      <button id="clear" class="btn ghost narrow">Clear</button>
+    </div>
+  </div>
+</section>
+
+<div id="about" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+  <div class="card">
+    <button id="aboutClose" class="round close" aria-label="Close">×</button>
+    <h2 id="aboutTitle">☀ Sun Walk</h2>
+    <p>Finds a walking route that stays in the sun, for Back Bay, Fenway &amp; Kenmore, Boston University, Allston and North Brookline.</p>
+    <h3>How it works</h3>
+    <p>A 3D model of every building and tree comes from airborne laser scanning (LiDAR). For every 10 m piece of sidewalk,
+      every 10 minutes from noon to sunset of every day of the year, a computer traced a line toward the sun to check
+      whether a building or tree is in the way. Bare winter trees let some sun through, leafy summer trees very little.</p>
+    <p>Your phone downloads the sidewalk network and that day's sun map, then searches for a route that trades a little extra
+      distance for sunshine, checking the sun at the moment you'd reach each piece of sidewalk. <b>Some sun</b> takes cheap
+      sunny detours; <b>Max sun</b> goes further, but never more than 1.6× the shortest distance. Everything runs on your
+      phone, nothing is sent anywhere, and days you've opened work offline.</p>
+    <h3>Known limits</h3>
+    <ul>
+      <li>The LiDAR is from 2021. Taller buildings finished since then (e.g. BU's Computing &amp; Data Sciences tower, Raffles,
+        The Lyra) were added from OpenStreetMap heights, which can be rough.</li>
+      <li>How much sun trees let through is a guess, not measured.</li>
+      <li>“Sun” means direct sunlight only: no reflections from glass. Awnings, scaffolding and bus shelters aren't modelled.</li>
+      <li>No Cambridge yet: bridges across the river end mid-river. Mid-block crossings aren't checked for legality: use judgement.</li>
+      <li>Sun maps cover noon to sunset.</li>
+    </ul>
+    <h3>Data</h3>
+    <p>Map and walkways © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL.
+      Buildings, trees and terrain: USGS 3D Elevation Program LiDAR (MA Central Eastern 2021). Map library: Leaflet.</p>
+    <p class="small">A fun personal project, not a navigation product. Watch the traffic, not the sun.</p>
+  </div>
+</div>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="js/core.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
