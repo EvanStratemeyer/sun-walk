@@ -1,5 +1,7 @@
 # Progress
 
+**Status: M1–M5 complete. See SUMMARY.md for the morning overview.**
+
 ## M1 — Sun-or-shade engine ✅
 - `sunwalk/sun.py` (pvlib), `sunwalk/shadow.py` (numba ray marcher), `sunwalk/terrain.py`, `sunwalk/ept.py`.
 - Terrain from real LiDAR (USGS 3DEP MA_CentralEastern_1_2021 via EPT on AWS): `python -m scripts.build_terrain_lidar` (~1 min).

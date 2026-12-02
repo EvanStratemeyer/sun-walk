@@ -25,3 +25,26 @@ Choices made while building unattended, newest at the bottom of each section.
 - **Trees are not solid walls.** With every LiDAR tree crown treated as opaque only 3% of walkways are sunny at sunset−60 min on 2 Dec, versus 14% without trees, and Boston street trees are bare in December. Routing uses `shadow.sun_transmittance`: buildings/ground block fully, each tree crown the ray crosses multiplies the direct sun by **0.6 in leaf-off months (Nov–Apr)** and **0.15 in leaf-on months (May–Oct)**. Setting the factor to 0 reproduces the spec rule exactly (tested). These numbers are educated guesses, not calibrated.
 - Sun position: pvlib SPA at a single point (42.350, −71.080), apparent (refraction-corrected) elevation. Sunset from `sun_rise_set_transit_spa`.
 - "Sun fraction" of a piece of walkway = mean direct-sun transmittance over sample points every ~2 m.
+
+## Network (M2)
+- **OSM sidewalks used where mapped.** OSMnx's `walk` network for Back Bay is dominated by separately mapped `footway=sidewalk` ways (129 km incl. paths) and `footway=crossing` links; the roads that have them (`sidewalk=separate`) are already excluded. So mapped sidewalks are used as-is and only road centrelines still in the walk network (7.5 km: Huntington Ave, courts, small streets, `residential/primary/secondary/tertiary/...` with no `footway` tag) are expanded into two synthetic sides.
+- Synthetic sides: ±6 m offset, reduced to 4.5 m or 3 m when 6 m puts the side inside a building (LiDAR building height > 2.5 m). Corner model at intersections (ways sorted by angle; a side attaches to the corner on its side; crossing a two-sided road links the corners either side, length 2×offset; single-sided ways merge the corners around them). Mid-block crossings every ~100 m, none within 40 m of an end. No check whether a crossing is legal or signalised.
+- `service` ways (Back Bay's public alleys, parking aisles), footways, paths, steps are single-sided.
+- `highway=corridor`, `footway=indoor` and tunnels/building passages are indoor: routable, always shade.
+- Only the largest connected component is kept. Segments are ~10 m (edge length / round(L/10)); sun is sampled every ~2 m along each segment and averaged.
+- Sun map stored as uint8 (sun × 255) per (5-min time, segment) in `data/sunmap/<date>.npz`; times outside the stored sunset−120…sunset window are computed on demand in 5-min slices and cached.
+
+## Router (M3)
+- Label-setting Dijkstra on cost with time tracked from walked distance (not cost). With time-dependent costs this is a heuristic (a cheaper-but-later label can't be revisited), which is standard and fine at walking timescales. Sun is read at the time the walker reaches each segment's midpoint, from per-minute slices linearly interpolated between the 5-minute samples.
+- **K = 20**: the largest tested K for which none of 360 sampled routes (60 OD pairs × 3 dates × 2 departure times, w = 1) exceeded 1.6× the shortest distance. Lower K wastes most of the slider; higher K (30, 50) produced some routes at 1.67×.
+- Hard guard on top: if a route exceeds 1.6×, halve the effective weight (floor K·w = 0.6, which mathematically guarantees ≤ 1.6× on a fixed map, since cost ≥ length and cost ≤ 1.6 × length) and search again.
+- Clicks snap to the nearest outdoor network node (≤ ~10 m spacing along walkways). There are no partial-segment starts.
+- The cost formula is exactly the spec's (linear in w). Because K is large, most of the gain arrives by w ≈ 0.2–0.5; above that routes rarely change.
+
+## API / UI (M4–M5)
+- Endpoint is exactly `POST /route` with `{start:[lat,lon], end:[lat,lon], date, depart_time:"HH:MM", sun_weight}`; `date` defaults to today. Times are America/New_York local.
+- Points must lie in the study bbox (+~300 m margin), otherwise HTTP 400.
+- The UI loads all segment geometry once (`/api/segments`, 0.16 MB gzipped) and recolours it per minute from `/api/sun` (32 kB), so scrubbing is cheap.
+- The shadow overlay is ray-traced on a lat/lon grid instead of reprojecting the UTM raster: simpler, and the overlay lines up exactly.
+- Monthly sun maps use the 21st of each month (solstice/equinox-aligned).
+- Screenshots: the sandbox blocks local port binding and Chrome, so `out/` holds matplotlib renderings produced through the same `/route` code path (FastAPI TestClient), not browser screenshots.
