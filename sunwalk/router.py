@@ -24,7 +24,7 @@ from scipy.spatial import cKDTree
 
 from .config import DATA, TZ, WALK_SPEED
 from .geo import to_lonlat, to_xy
-from .network import KIND_NAMES, Network
+from .network import KIND_INDOOR, KIND_NAMES, Network
 from .sunmap import SunMap
 
 K_PATH = DATA / "router_k.json"
@@ -72,7 +72,13 @@ class Router:
         self.adj_to = b[order].astype(np.int64)
         self.adj_seg = s[order].astype(np.int64)
         self.length = net.length.astype(np.float64)
-        self.tree = cKDTree(net.node_xy)
+        # snap clicks only to outdoor nodes (not inside mall corridors)
+        outdoor = np.zeros(n, bool)
+        ok = net.kind != KIND_INDOOR
+        outdoor[net.u[ok]] = True
+        outdoor[net.v[ok]] = True
+        self.snap_ids = np.nonzero(outdoor)[0]
+        self.tree = cKDTree(net.node_xy[self.snap_ids])
         self._sunmaps: OrderedDict = OrderedDict()
 
     # ---------------------------------------------------------------- sun lookup
@@ -92,7 +98,7 @@ class Router:
     def snap(self, lat, lon) -> tuple[int, float]:
         x, y = to_xy(lon, lat)
         d, i = self.tree.query([x, y])
-        return int(i), float(d)
+        return int(self.snap_ids[i]), float(d)
 
     # ---------------------------------------------------------------- search
     def _search(self, src, dst, t0, sun_ts, sun_stack, wk):

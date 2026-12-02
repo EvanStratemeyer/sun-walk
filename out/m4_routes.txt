@@ -1,0 +1,23 @@
+dec_hynes_to_publicgarden: Hynes (Mass Ave & Boylston) -> Public Garden (Arlington & Boylston), 2026-12-02 depart 14:42 (sunset 16:12)
+   w=0.0:    1458 m,  18.0 min,   8.0% sun
+   w=0.5:    1914 m,  23.6 min,  36.2% sun
+   w=1.0:    1914 m,  23.6 min,  36.2% sun
+   shortest: 1458 m, 8.0% sun
+
+mar_hynes_to_publicgarden: Hynes (Mass Ave & Boylston) -> Public Garden (Arlington & Boylston), 2026-03-20 depart 17:16 (sunset 18:56)
+   w=0.0:    1458 m,  18.0 min,  13.5% sun
+   w=0.5:    1916 m,  23.7 min,  73.8% sun
+   w=1.0:    1916 m,  23.7 min,  73.8% sun
+   shortest: 1458 m, 13.5% sun
+
+jun_backbaystn_to_esplanade: Back Bay Station -> Esplanade (Beacon & Berkeley), 2026-06-21 depart 18:34 (sunset 20:24)
+   w=0.0:     971 m,  12.0 min,   7.4% sun
+   w=0.5:    1030 m,  12.7 min,  16.8% sun
+   w=1.0:    1030 m,  12.7 min,  16.8% sun
+   shortest: 971 m, 7.4% sun
+
+sep_charlesgate_to_copley: Kenmore edge (Comm Ave & Charlesgate) -> Copley Square, 2026-09-21 depart 17:03 (sunset 18:43)
+   w=0.0:    1384 m,  17.1 min,  27.4% sun
+   w=0.5:    1407 m,  17.4 min,  60.2% sun
+   w=1.0:    1407 m,  17.4 min,  60.2% sun
+   shortest: 1384 m, 27.4% sun

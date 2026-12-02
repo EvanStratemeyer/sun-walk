@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sun Walk — Back Bay</title>
+<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+<script src="/static/vendor/leaflet/leaflet.js"></script>
+<style>
+  :root { --sun: #f5b300; --shade: #6b7280; --ink: #1f2430; --panel: #ffffffee; }
+  html, body { height: 100%; margin: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+  #map { position: absolute; inset: 0; }
+  .panel { position: absolute; z-index: 1000; background: var(--panel); border-radius: 10px;
+           box-shadow: 0 2px 12px #0003; padding: 12px 14px; }
+  #controls { top: 12px; left: 56px; width: 290px; }
+  #stats { top: 12px; right: 12px; width: 280px; display: none; }
+  #scrub { bottom: 22px; left: 50%; transform: translateX(-50%); width: min(720px, 90vw); }
+  h1 { font-size: 17px; margin: 0 0 4px; }
+  .sub { color: #555; font-size: 12px; margin-bottom: 10px; }
+  label { display: block; font-size: 12px; color: #444; margin-top: 8px; }
+  input[type=date], input[type=time], select { font: inherit; padding: 3px 6px; width: 100%; box-sizing: border-box; }
+  .row { display: flex; gap: 8px; } .row > div { flex: 1; }
+  input[type=range] { width: 100%; }
+  button { margin-top: 12px; width: 100%; padding: 8px; font: 600 15px system-ui; border: 0; border-radius: 7px;
+           background: var(--sun); color: #222; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  .hint { font-size: 12px; color: #555; margin-top: 8px; min-height: 2.8em; }
+  .err { color: #b00020; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: right; padding: 3px 4px; } th:first-child, td:first-child { text-align: left; }
+  thead th { border-bottom: 1px solid #ddd; font-weight: 600; }
+  .gain { margin-top: 8px; font-size: 13px; }
+  .legend span { display: inline-block; width: 18px; height: 4px; vertical-align: middle; margin: 0 4px 0 8px; border-radius: 2px; }
+  .scrubtop { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .scrubtop b { font-size: 15px; }
+  .toggles { font-size: 12px; } .toggles label { display: inline; margin: 0 0 0 10px; }
+  .small { font-size: 11px; color: #666; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div id="controls" class="panel">
+  <h1>☀ Sun Walk <span class="small">Back Bay prototype</span></h1>
+  <div class="sub">Sunniest walking route around sunset. Click the map to set <b>start</b>, then <b>destination</b> (drag markers to adjust).</div>
+  <div class="row">
+    <div><label for="date">Date</label><input type="date" id="date"></div>
+    <div><label for="depart">Departure</label><input type="time" id="depart"></div>
+  </div>
+  <label for="quick">Precomputed dates <span class="small">(any date works; others are computed on first use)</span></label>
+  <select id="quick"></select>
+  <label for="weight">Sun preference: <b id="wval">0.50</b> <span class="small">(0 = shortest, 1 = max sun, ≤1.6× distance)</span></label>
+  <input type="range" id="weight" min="0" max="1" step="0.05" value="0.5">
+  <button id="plan" disabled>Plan walk</button>
+  <div class="hint" id="hint">Click the map to place the start point.</div>
+  <div class="small" id="sunsetinfo"></div>
+</div>
+
+<div id="stats" class="panel">
+  <b>Walk</b> <span class="small" id="statwhen"></span>
+  <table>
+    <thead><tr><th></th><th>Sunny route</th><th>Shortest</th></tr></thead>
+    <tbody id="stattbody"></tbody>
+  </table>
+  <div class="gain" id="gain"></div>
+  <div class="legend small" style="margin-top:8px">
+    <span style="background:var(--sun)"></span>sun <span style="background:var(--shade)"></span>shade
+    <span style="background:#2563eb;opacity:.45"></span>shortest
+  </div>
+</div>
+
+<div id="scrub" class="panel">
+  <div class="scrubtop">
+    <div>Shade preview: <b id="scrubtime">--:--</b> <span class="small" id="scrubinfo"></span></div>
+    <div class="toggles">
+      <label><input type="checkbox" id="showmap" checked> street sun map</label>
+      <label><input type="checkbox" id="showraster"> shadow raster</label>
+    </div>
+  </div>
+  <input type="range" id="scrubber" min="0" max="180" step="1" value="120">
+  <div class="small" style="display:flex;justify-content:space-between"><span id="scrubmin"></span><span>drag to preview any minute · sunset ☼</span><span id="scrubmax"></span></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const map = L.map('map', {zoomControl: true, preferCanvas: true}).setView([42.350, -71.080], 16);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19, attribution: '&copy; OpenStreetMap contributors · LiDAR: USGS 3DEP'}).addTo(map);
+const canvas = L.canvas({padding: 0.3});
+
+let meta = null, segLayer = null, segLines = [], startM = null, endM = null;
+let routeLayer = L.layerGroup().addTo(map), rasterLayer = null;
+const SUN = '#f5b300', SHADE = '#6b7280';
+
+const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const toMin = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+
+async function getJSON(url, opts) {
+  const r = await fetch(url, opts);
+  if (!r.ok) { let t = await r.text(); try { t = JSON.parse(t).detail; } catch (e) {} throw new Error(t); }
+  return r.json();
+}
+
+async function loadMeta(date) {
+  meta = await getJSON('/api/meta' + (date ? `?date=${date}` : ''));
+  $('date').value = meta.date;
+  if (!$('depart').value || !date) $('depart').value = meta.default_depart;
+  $('sunsetinfo').innerHTML = `Sunset ${meta.sunset} · trees pass ${Math.round(meta.canopy_transmittance * 100)}% of sun per crown this month<br>Data: ${meta.data_source}`;
+  const q = $('quick'); q.innerHTML = '<option value="">— pick —</option>' +
+    meta.precomputed_dates.map(d => `<option ${d === meta.date ? 'selected' : ''}>${d}</option>`).join('');
+  // scrubber: sunset-180 .. sunset+5
+  const ss = toMin(meta.sunset);
+  const sc = $('scrubber'); sc.min = ss - 180; sc.max = ss + 5;
+  sc.value = Math.min(Math.max(toMin($('depart').value), ss - 180), ss + 5);
+  $('scrubmin').textContent = hhmm(+sc.min); $('scrubmax').textContent = hhmm(+sc.max);
+  const bb = meta.bbox;
+  if (!window._bboxDrawn) window._bboxDrawn = L.rectangle([[bb.south, bb.west], [bb.north, bb.east]], {color: '#888', weight: 1, fill: false, dashArray: '4 4', interactive: false}).addTo(map);
+}
+
+async function loadSegments() {
+  const d = await getJSON('/api/segments');
+  segLines = d.segments.map(flat => {
+    const ll = []; for (let i = 0; i < flat.length; i += 2) ll.push([flat[i], flat[i + 1]]);
+    return L.polyline(ll, {renderer: canvas, color: SHADE, weight: 2, opacity: 0.55, interactive: false});
+  });
+  segLayer = L.layerGroup(segLines);
+  if ($('showmap').checked) segLayer.addTo(map);
+}
+
+let scrubTimer = null, scrubSeq = 0;
+async function refreshShade() {
+  const t = hhmm(+$('scrubber').value);
+  $('scrubtime').textContent = t;
+  const seq = ++scrubSeq;
+  if ($('showmap').checked && segLines.length) {
+    const d = await getJSON(`/api/sun?date=${$('date').value}&time=${t}`);
+    if (seq !== scrubSeq) return;
+    d.sun.forEach((s, i) => segLines[i].setStyle(s >= 50 ? {color: SUN, opacity: 0.35 + 0.5 * s / 100, weight: 3}
+                                                         : {color: SHADE, opacity: 0.45, weight: 2}));
+    $('scrubinfo').textContent = `sun az ${d.azimuth}°, alt ${d.altitude}° · ${d.sun_pct}% of walkways sunny`;
+  }
+  if ($('showraster').checked) {
+    const url = `/api/overlay.png?date=${$('date').value}&time=${t}`;
+    const bb = meta.bbox, bounds = [[bb.south, bb.west], [bb.north, bb.east]];
+    if (rasterLayer) rasterLayer.setUrl(url); else rasterLayer = L.imageOverlay(url, bounds, {opacity: 1, interactive: false}).addTo(map);
+  }
+}
+const scheduleShade = () => { clearTimeout(scrubTimer); scrubTimer = setTimeout(refreshShade, 120); };
+
+function setHint(msg, err) { $('hint').innerHTML = err ? `<span class="err">${msg}</span>` : msg; }
+function updateButton() { $('plan').disabled = !(startM && endM); }
+
+function makeMarker(latlng, label, color) {
+  const icon = L.divIcon({className: '', iconSize: [26, 26], iconAnchor: [13, 13],
+    html: `<div style="width:22px;height:22px;border-radius:50%;background:${color};border:2px solid #fff;box-shadow:0 1px 4px #0006;color:#fff;font:700 12px/22px system-ui;text-align:center">${label}</div>`});
+  const m = L.marker(latlng, {draggable: true, icon}).addTo(map);
+  m.on('dragend', () => { if (startM && endM) plan(); });
+  return m;
+}
+
+map.on('click', e => {
+  if (!startM) { startM = makeMarker(e.latlng, 'A', '#16a34a'); setHint('Now click the destination.'); }
+  else if (!endM) { endM = makeMarker(e.latlng, 'B', '#dc2626'); setHint('Ready — press <b>Plan walk</b>.'); plan(); }
+  else { // third click: restart
+    map.removeLayer(startM); map.removeLayer(endM); routeLayer.clearLayers(); endM = null;
+    startM = makeMarker(e.latlng, 'A', '#16a34a'); $('stats').style.display = 'none'; setHint('Now click the destination.');
+  }
+  updateButton();
+});
+
+function drawRoute(r, faded) {
+  const segs = r.segments;
+  if (faded) {
+    const ll = []; segs.forEach(s => s.c.forEach(p => ll.push(p)));
+    L.polyline(ll, {color: '#2563eb', weight: 9, opacity: 0.25, lineCap: 'round'}).addTo(routeLayer);
+    return;
+  }
+  // outline, then per-segment sun/shade colouring
+  const all = []; segs.forEach(s => s.c.forEach(p => all.push(p)));
+  L.polyline(all, {color: '#1f2430', weight: 8, opacity: 0.75}).addTo(routeLayer);
+  segs.forEach(s => L.polyline(s.c, {color: s.sun >= 0.5 ? SUN : SHADE, weight: 5, opacity: 1})
+    .bindTooltip(`${s.name || s.kind} · ${Math.round(s.sun * 100)}% sun · ${s.len} m`, {sticky: true}).addTo(routeLayer));
+}
+
+async function plan() {
+  if (!(startM && endM)) return;
+  $('plan').disabled = true; setHint('Planning…');
+  const body = {start: [startM.getLatLng().lat, startM.getLatLng().lng], end: [endM.getLatLng().lat, endM.getLatLng().lng],
+                date: $('date').value, depart_time: $('depart').value, sun_weight: +$('weight').value};
+  try {
+    const res = await getJSON('/route', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    routeLayer.clearLayers();
+    drawRoute(res.shortest, true);
+    drawRoute(res.route, false);
+    const R = res.route, S = res.shortest;
+    const row = (k, a, b) => `<tr><td>${k}</td><td>${a}</td><td>${b}</td></tr>`;
+    $('stattbody').innerHTML =
+      row('Distance', `${Math.round(R.distance_m)} m`, `${Math.round(S.distance_m)} m`) +
+      row('Time', `${R.time_min} min`, `${S.time_min} min`) +
+      row('Arrive', R.arrive, S.arrive) +
+      row('In sun', `<b>${R.sun_pct}%</b>`, `${S.sun_pct}%`) +
+      row('Sunny metres', `${Math.round(R.sun_m)} m`, `${Math.round(S.sun_m)} m`);
+    const extra = R.distance_m - S.distance_m;
+    $('gain').innerHTML = extra < 1 ? 'The shortest route is already the sunniest choice at this setting.' :
+      `+${Math.round(extra)} m (${Math.round(100 * extra / S.distance_m)}%) for +${Math.round(R.sun_m - S.sun_m)} m of sun.`;
+    $('statwhen').textContent = `${res.date} · depart ${res.depart} · sunset ${res.sunset}`;
+    $('stats').style.display = 'block';
+    setHint(`Done. Snapped ${res.snap_m[0]} m / ${res.snap_m[1]} m to the walk network.` +
+            (res.effective_wk < res.sun_weight * res.K - 1e-9 ? ' (Sun weight reduced to keep the detour ≤1.6×.)' : ''));
+    $('scrubber').value = toMin(res.depart); scheduleShade();
+  } catch (e) { setHint(e.message, true); }
+  updateButton();
+}
+
+$('plan').onclick = plan;
+$('weight').oninput = () => $('wval').textContent = (+$('weight').value).toFixed(2);
+$('weight').onchange = () => startM && endM && plan();
+$('depart').onchange = () => { $('scrubber').value = toMin($('depart').value); scheduleShade(); if (startM && endM) plan(); };
+$('date').onchange = async () => { $('depart').value = ''; await loadMeta($('date').value); scheduleShade(); if (startM && endM) plan(); };
+$('quick').onchange = async () => { if (!$('quick').value) return; $('depart').value = ''; await loadMeta($('quick').value); scheduleShade(); if (startM && endM) plan(); };
+$('scrubber').oninput = scheduleShade;
+$('showmap').onchange = () => { if ($('showmap').checked) { segLayer.addTo(map); scheduleShade(); } else map.removeLayer(segLayer); };
+$('showraster').onchange = () => { if ($('showraster').checked) scheduleShade(); else if (rasterLayer) { map.removeLayer(rasterLayer); rasterLayer = null; } };
+
+(async () => {
+  try { await loadMeta(); await loadSegments(); refreshShade(); }
+  catch (e) { setHint('Failed to load: ' + e.message, true); }
+})();
+</script>
+</body>
+</html>

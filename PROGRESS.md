@@ -32,3 +32,11 @@
 - Hard guard: if a query's route exceeds 1.6× the shortest, the effective weight is halved (down to K·w = 0.6, which provably keeps any route within 1.6× on a fixed map) and the search is re-run.
 - **Sanity: w = 0 equals the shortest path** — checked against networkx Dijkstra on random node pairs (`tests/test_router.py`) and on the Copley→Public Garden example (941.6 m both).
 - Slider response (40 random pairs; mean distance ratio, mean % sun): 2 Dec sunset−90: w=0 1.000/9.7% · 0.05 1.012/16.0% · 0.2 1.055/20.8% · 0.5 1.084/23.1% · 1 1.099/24.3%. 20 Mar: 23.4% → 41.1% (w=0.05) → 48.0% (0.5) → 49.8% (1). The cheap sun is picked up first; above w≈0.5 routes rarely change.
+
+## M4 — API and map page ✅
+- `sunwalk/app.py` (FastAPI): `POST /route` {start, end, date, depart_time, sun_weight} → M3 result; `GET /api/meta`, `/api/segments`, `/api/sun?date&time` (per-segment sun for the scrubber), `/api/overlay.png` (M5 raster). Static page at `/`.
+- `static/index.html` (Leaflet 1.9.4 vendored, OSM tiles): click start + destination (draggable markers), date + departure time, sun slider, "Plan walk", route drawn gold (sun) / grey (shade) over a faded blue shortest route, stats box (distance, time, arrival, % sun, sunny metres for both), time scrubber previewing the sun state of every walkway for any minute from sunset−3 h to sunset+5 min.
+- `README.md` with setup / build / run commands.
+- Verified: `tests/test_api.py` (TestClient: page + vendored Leaflet served, /route contract, w=0 equals shortest, ≤1.6×, out-of-area rejected, /api/sun length, overlay PNG). The page's JavaScript was syntax-checked with node and run end-to-end in node against real API responses with a stubbed DOM/Leaflet (load → scrubber colours all 14,951 segments → two clicks → plan → stats table filled).
+- **Not verified in a real browser**: the build sandbox blocks binding a local port (uvicorn: `[Errno 1] operation not permitted`) and launching Chrome, so the UI has not been clicked through by eye. Example routes were rendered through the same `/route` code path instead: `out/m4_route_*.png`, `out/m4_routes.txt`.
+- Snapping: clicks snap to the nearest outdoor network node (mall corridors excluded).

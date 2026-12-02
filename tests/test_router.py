@@ -73,7 +73,7 @@ def test_w0_equals_shortest_path_real_network():
             G.add_edge(int(u), int(v), w=float(l))
     rng = np.random.default_rng(1)
     for _ in range(5):
-        a, b = rng.choice(net.n_nodes, 2)
+        a, b = rng.choice(r.snap_ids, 2)
         if not nx.has_path(G, a, b):
             continue
         res = r.route(ll(net, a), ll(net, b), "2026-12-02", "15:00", 0.0)
