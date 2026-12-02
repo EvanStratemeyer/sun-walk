@@ -13,6 +13,9 @@ SHAPE = (int(round((GRID_YMAX - GRID_YMIN) / RES)), int(round((GRID_XMAX - GRID_
 DSM_PATH = DATA / "dsm.tif"          # ground + buildings + vegetation (default for shading)
 DSM_BLD_PATH = DATA / "dsm_bld.tif"  # ground + buildings only (no trees)
 DTM_PATH = DATA / "dtm.tif"
+# The same DSMs with OSM buildings newer than the 2021 LiDAR burned in (scripts/patch_buildings.py).
+DSM_PATCHED_PATH = DATA / "dsm_patched.tif"
+DSM_BLD_PATCHED_PATH = DATA / "dsm_bld_patched.tif"
 SOURCE_PATH = DATA / "terrain_source.txt"
 
 
@@ -39,9 +42,18 @@ def fill_nearest(a: np.ndarray) -> np.ndarray:
     return a[tuple(idx)]
 
 
-def load(trees: bool = True):
+def dsm_path(trees: bool = True, patched: bool = True):
+    """DSM to shade with: the patched one (newer buildings burned in) when it exists."""
+    if patched:
+        p = DSM_PATCHED_PATH if trees else DSM_BLD_PATCHED_PATH
+        if p.exists():
+            return p
+    return DSM_PATH if trees else DSM_BLD_PATH
+
+
+def load(trees: bool = True, patched: bool = True):
     """Return (dsm, dtm) Grids."""
-    dsm = read_grid(DSM_PATH if trees else DSM_BLD_PATH)
+    dsm = read_grid(dsm_path(trees, patched))
     dtm = read_grid(DTM_PATH)
     return dsm, dtm
 

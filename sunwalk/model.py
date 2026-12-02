@@ -11,9 +11,11 @@ from .sun import sun_position
 
 
 class ShadeModel:
-    def __init__(self):
-        self.dsm_bld = terrain.read_grid(terrain.DSM_BLD_PATH)
-        self.dsm = terrain.read_grid(terrain.DSM_PATH)
+    def __init__(self, patched: bool = True):
+        """patched: use the DSMs with post-2021 OSM buildings burned in, when they exist."""
+        self.patched = patched and terrain.DSM_PATCHED_PATH.exists() and terrain.DSM_BLD_PATCHED_PATH.exists()
+        self.dsm_bld = terrain.read_grid(terrain.dsm_path(False, self.patched))
+        self.dsm = terrain.read_grid(terrain.dsm_path(True, self.patched))
         self.dtm = terrain.read_grid(terrain.DTM_PATH)
         self.zmax = float(np.nanmax(self.dsm.data))
         self.source = terrain.source()

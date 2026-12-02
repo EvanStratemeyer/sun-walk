@@ -1,0 +1,10 @@
+id,name,building,osm_h,lidar_h,lidar_p95,frac_over,cells
+64066,Trinity Church,church,64.0,18.9,44.8,1.0,2158
+29637127,Longwood Galleria,retail,80.0,22.0,67.9,1.0,4849
+29715441,Christian Science Publishing Society,yes,48.0,20.1,38.9,1.0,8975
+132600541,NW12 Nuclear Reactor Lab,university,20.8,6.6,14.3,0.9,2536
+132600546,Boston Marriott Cambridge,yes,83.2,23.8,81.2,0.8,7647
+141434940,One Broadway,commercial,83.2,19.4,70.3,1.0,4870
+263292508,One Western Avenue,apartments,54.4,18.2,57.0,0.9,3492
+1205246310,Kendall Square Life Science Center,yes,16.0,3.3,11.3,0.9,520
+1246607679,W61 MacGregor House,dormitory,52.3,14.2,47.7,0.9,2579

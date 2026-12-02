@@ -91,3 +91,62 @@ Choices made while building unattended, newest at the bottom of each section.
 - `/api/segments` pre-serialised and pre-gzipped; GZip middleware at level 5 (level 9 took 130 ms per `/api/sun`).
 - **K = 4** for the expanded area: the same rule as M3 (largest tested K with no sampled w = 1 route over 1.6×), now with
   starts stratified across five regions. Lower K also spreads the slider's effect over its whole range.
+
+## Deploy (PROMPT_DEPLOY.md)
+
+### Step 1: buildings newer than the 2021 LiDAR
+- `scripts/patch_buildings.py` compares each OSM footprint's height (`height`, else `building:levels` x 3.2 m; 5,848 of
+  24,161 buildings have one) with the **full** LiDAR surface (max of the two DSMs minus DTM, so houses the LiDAR classifier
+  labelled as vegetation, common in Cambridgeport, count as present). A footprint is **patched** when, over >= 40 m²:
+  1. OSM height - LiDAR > 8 m over >= 80% of the footprint (the prompt's rule; "most" = 80%), and
+  2. the LiDAR median is < 50% of the OSM height, and
+  3. either (a) the lot was essentially empty (LiDAR median <= 15% of the OSM height; tall points there are cranes or a
+     partial frame, e.g. CDS and Northeastern EXP have a 95th percentile of ~76 m) or (b) no sizeable part reaches 60% of
+     the OSM height (95th percentile < 60%: an older low building since replaced, e.g. The Lyra).
+  Rules 2-3 were added after the plain rule flagged 70+ footprints, mostly old towers on podiums mapped as one polygon
+  (Longwood Galleria, MIT MacGregor House, Boston Marriott Cambridge) and `levels x 3.2 m` overestimating tall towers.
+  Church/chapel/roof/construction/bridge footprints are never patched (Trinity Church's 64 m is its tower).
+- Patched cells get `median ground + OSM height` in both DSMs, written to **`data/dsm_patched.tif` / `dsm_bld_patched.tif`**;
+  the raw LiDAR rasters stay. `ShadeModel` uses the patched rasters whenever they exist (`ShadeModel(patched=False)` for the raw).
+- **CDS height is an underestimate**: OSM has only `building:levels=19` -> 60.8 m; the real tower is ~93 m (stacked floors are
+  taller than 3.2 m). Kept as the prompt's rule says; adding `height=93` in OSM would fix it.
+- The walk network is not rebuilt: only 32 of 470 k sample points (7 segments, Private Alleys 911/934) fall inside a patched
+  footprint; they are now always in shade.
+- Before/after image: `out/deploy_patch_cds.png` (20 Mar 15:30). The 2021 LiDAR already holds a partly built CDS core, so the
+  patch adds ~1% shade in the 660 m view, mostly NE of the tower over Comm Ave. Full lists: `out/deploy_patched_buildings.csv`,
+  `out/deploy_patch_rejected.csv`.
+- **27 patched buildings** (OSM height; LiDAR median / 95th percentile in m; footprint m²):
+
+| building | OSM id | OSM height m | LiDAR median / p95 m | m² | lat, lon |
+|---|---|---|---|---|---|
+| Raffles | way 29628154 | 136.0 (height) | 18.6 / 77.1 | 1,164 | 42.34843, -71.07501 |
+| The Lyra | way 1390810270 | 108.8 (levels) | 10.0 / 12.7 | 1,480 | 42.34204, -71.08523 |
+| 1001 Boylston | way 1312517993 | 70.4 (levels) | 0.1 / 6.1 | 2,474 | 42.34742, -71.08852 |
+| Center for Computing & Data Sciences Building | way 277434241 | 60.8 (levels) | 1.0 / 76.3 | 2,835 | 42.35000, -71.10297 |
+| Northeastern EXP | way 997766227 | 56.7 (height) | 1.0 / 76.6 | 3,896 | 42.33707, -71.08764 |
+| citizenM Boston Back Bay hotel | way 17575546 | 48.0 (levels) | 0.2 / 11.8 | 1,291 | 42.34795, -71.08870 |
+| 421 Park | way 1310812792 | 41.6 (levels) | 13.4 / 15.4 | 6,348 | 42.34546, -71.10306 |
+| unnamed university | way 29825269 | 38.4 (levels) | 10.1 / 11.9 | 1,020 | 42.34865, -71.10350 |
+| unnamed university | way 697017103 | 38.4 (levels) | 15.3 / 20.3 | 826 | 42.34843, -71.10231 |
+| W87 Grad Junction | way 1299334791 | 32.0 (levels) | 0.0 / 11.6 | 2,152 | 42.35648, -71.10282 |
+| unnamed service | way 29810364 | 28.8 (levels) | 6.7 / 6.8 | 423 | 42.36286, -71.08001 |
+| W88 Grad Junction | way 1299334792 | 28.8 (levels) | 1.4 / 9.5 | 2,070 | 42.35573, -71.10436 |
+| 45 Schwarzman Building | way 1089241940 | 25.6 (levels) | 0.1 / 1.3 | 1,865 | 42.36166, -71.09237 |
+| unnamed apartments | way 1071360347 | 22.4 (levels) | 10.5 / 12.3 | 815 | 42.35535, -71.13637 |
+| Idyl Fenway | way 1279199671 | 22.4 (levels) | 7.0 / 12.2 | 3,760 | 42.34278, -71.09865 |
+| unnamed apartments | way 29933380 | 22.4 (levels) | 6.3 / 7.2 | 2,001 | 42.35635, -71.13448 |
+| 525 LINC | way 1107440556 | 19.2 (levels) | 0.0 / 11.4 | 2,143 | 42.35733, -71.12882 |
+| Alder | way 1247496695 | 19.2 (levels) | 0.0 / 8.9 | 6,439 | 42.35577, -71.14005 |
+| unnamed yes | way 485216313 | 19.2 (levels) | 0.1 / 27.0 | 316 | 42.34942, -71.09578 |
+| unnamed yes | way 485216311 | 19.2 (levels) | 0.1 / 2.5 | 330 | 42.34939, -71.09589 |
+| unnamed yes | way 485216309 | 19.2 (levels) | 0.0 / 27.0 | 337 | 42.34936, -71.09601 |
+| unnamed office | way 1316975911 | 19.2 (levels) | 0.2 / 1.5 | 8,161 | 42.36751, -71.08848 |
+| 280 Western | way 1336671082 | 19.2 (levels) | 0.0 / 6.9 | 3,238 | 42.36301, -71.13421 |
+| unnamed apartments | way 1476028188 | 19.2 (levels) | 0.0 / 0.3 | 2,466 | 42.35601, -71.13575 |
+| The Brookliner | way 1197076832 | 16.0 (levels) | 0.0 / 2.6 | 3,136 | 42.34262, -71.13972 |
+| unnamed apartments | way 29928466 | 9.6 (levels) | 0.0 / 0.0 | 131 | 42.35880, -71.10811 |
+| unnamed house | way 1456379411 | 9.6 (levels) | 0.0 / 10.2 | 51 | 42.36951, -71.09597 |
+
+  Unnamed ones are worth a glance: ways 29825269 and 697017103 (BU, 12 levels, south of Comm Ave near CDS) have an old OSM id
+  and a LiDAR height of 10-15 m, so they may be an over-tagged level count rather than new buildings.
+- Rejected by rules 2-3 (left as LiDAR): Trinity Church (64 m vs LiDAR median 19 / p95 45), Longwood Galleria (80 m vs LiDAR median 22 / p95 68), Christian Science Publishing Society (48 m vs LiDAR median 20 / p95 39), NW12 Nuclear Reactor Lab (21 m vs LiDAR median 7 / p95 14), Boston Marriott Cambridge (83 m vs LiDAR median 24 / p95 81), One Broadway (83 m vs LiDAR median 19 / p95 70), One Western Avenue (54 m vs LiDAR median 18 / p95 57), Kendall Square Life Science Center (16 m vs LiDAR median 3 / p95 11), W61 MacGregor House (52 m vs LiDAR median 14 / p95 48).

@@ -194,3 +194,16 @@
   walkways sunny; the river, Comm Ave/Beacon St/Pike corridors and Allston's open blocks are lit, and Longwood's towers
   throw long shadows east). Routes: `out/expand_route_mar_bu_to_coolidge.png`, `..._mar_allston_to_copley.png`,
   `..._jun_lowerallston_to_esplanade.png`, `..._dec_brooklinevillage_to_kenmore.png`; numbers in `out/expand_routes.txt`.
+
+---
+
+# Deploy (PROMPT_DEPLOY.md)
+
+## Step 1 — buildings newer than the LiDAR ✅
+- `scripts/patch_buildings.py`: OSM footprint height vs the full LiDAR surface. Patch when OSM exceeds it by > 8 m over >= 80% of
+  the footprint, plus two guards against old tower-and-podium polygons and `levels x 3.2` overestimates (DECISIONS.md).
+  **27 buildings patched** (61,168 m² of footprint): Raffles (136 m), The Lyra, 1001 Boylston, **BU CDS (60.8 m from 19 levels)**,
+  Northeastern EXP, citizenM, 421 Park, MIT Grad Junction W87/W88, Schwarzman, Idyl Fenway, Alder, 525 LINC, 280 Western,
+  The Brookliner, ... Nine candidates rejected (Longwood Galleria, Marriott Cambridge, One Broadway, ...).
+- Patched rasters: `data/dsm_patched.tif`, `data/dsm_bld_patched.tif`; `ShadeModel` uses them by default.
+- `out/deploy_patch_cds.png`: before / after / newly shaded around CDS on 20 Mar 15:30 (walkway sun in the 660 m view 43.9% -> 42.8%).
