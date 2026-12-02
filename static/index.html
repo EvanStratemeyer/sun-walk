@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sun Walk — Back Bay</title>
+<title>Sun Walk — Back Bay, BU, Allston &amp; Brookline</title>
 <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
 <script src="/static/vendor/leaflet/leaflet.js"></script>
 <style>
@@ -41,7 +41,7 @@
 <div id="map"></div>
 
 <div id="controls" class="panel">
-  <h1>☀ Sun Walk <span class="small">Back Bay prototype</span></h1>
+  <h1>☀ Sun Walk <span class="small">Back Bay · BU · Allston · Brookline</span></h1>
   <div class="sub">Sunniest walking route around sunset. Click the map to set <b>start</b>, then <b>destination</b> (drag markers to adjust).</div>
   <div class="row">
     <div><label for="date">Date</label><input type="date" id="date"></div>
@@ -83,12 +83,13 @@
 
 <script>
 const $ = id => document.getElementById(id);
-const map = L.map('map', {zoomControl: true, preferCanvas: true}).setView([42.350, -71.080], 16);
+// Starting view: the whole study area (fitted to the bbox once /api/meta arrives).
+const map = L.map('map', {zoomControl: true, preferCanvas: true}).setView([42.3495, -71.104], 14);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19, attribution: '&copy; OpenStreetMap contributors · LiDAR: USGS 3DEP'}).addTo(map);
 const canvas = L.canvas({padding: 0.3});
 
-let meta = null, segLayer = null, segLines = [], startM = null, endM = null;
+let meta = null, segLayer = null, segLL = [], segBins = [], startM = null, endM = null;
 let routeLayer = L.layerGroup().addTo(map), rasterLayer = null;
 const SUN = '#f5b300', SHADE = '#6b7280';
 
@@ -114,35 +115,55 @@ async function loadMeta(date) {
   sc.value = Math.min(Math.max(toMin($('depart').value), ss - 180), ss + 5);
   $('scrubmin').textContent = hhmm(+sc.min); $('scrubmax').textContent = hhmm(+sc.max);
   const bb = meta.bbox;
-  if (!window._bboxDrawn) window._bboxDrawn = L.rectangle([[bb.south, bb.west], [bb.north, bb.east]], {color: '#888', weight: 1, fill: false, dashArray: '4 4', interactive: false}).addTo(map);
+  if (!window._areaDrawn) {  // study-area outline (Boston + Brookline inside the bbox) and starting view
+    window._areaDrawn = L.polygon(meta.outline, {color: '#555', weight: 1.5, fill: false, dashArray: '5 5', interactive: false}).addTo(map);
+    map.fitBounds([[bb.south, bb.west], [bb.north, bb.east]], {padding: [10, 10]});
+  }
 }
 
+// ~10x more walkway segments than the Back Bay prototype: instead of one Leaflet layer per segment, segments
+// are grouped into a few multi-polylines by sun class and regrouped on every scrub (one canvas path each).
+const BINS = [
+  {min: -1, style: {color: SHADE, opacity: 0.45, weight: 2}},
+  {min: 50, style: {color: SUN, opacity: 0.55, weight: 3}},
+  {min: 75, style: {color: SUN, opacity: 0.7, weight: 3}},
+  {min: 90, style: {color: SUN, opacity: 0.85, weight: 3}},
+];
 async function loadSegments() {
   const d = await getJSON('/api/segments');
-  segLines = d.segments.map(flat => {
+  segLL = d.segments.map(flat => {
     const ll = []; for (let i = 0; i < flat.length; i += 2) ll.push([flat[i], flat[i + 1]]);
-    return L.polyline(ll, {renderer: canvas, color: SHADE, weight: 2, opacity: 0.55, interactive: false});
+    return ll;
   });
-  segLayer = L.layerGroup(segLines);
+  segBins = BINS.map(b => L.polyline([], Object.assign({renderer: canvas, interactive: false}, b.style)));
+  segBins[0].setLatLngs(segLL);
+  segLayer = L.layerGroup(segBins);
   if ($('showmap').checked) segLayer.addTo(map);
 }
+function binOf(s) { let k = 0; for (let j = 1; j < BINS.length; j++) if (s >= BINS[j].min) k = j; return k; }
 
 let scrubTimer = null, scrubSeq = 0;
 async function refreshShade() {
   const t = hhmm(+$('scrubber').value);
   $('scrubtime').textContent = t;
   const seq = ++scrubSeq;
-  if ($('showmap').checked && segLines.length) {
+  if ($('showmap').checked && segLL.length) {
     const d = await getJSON(`/api/sun?date=${$('date').value}&time=${t}`);
     if (seq !== scrubSeq) return;
-    d.sun.forEach((s, i) => segLines[i].setStyle(s >= 50 ? {color: SUN, opacity: 0.35 + 0.5 * s / 100, weight: 3}
-                                                         : {color: SHADE, opacity: 0.45, weight: 2}));
+    const groups = BINS.map(() => []);
+    d.sun.forEach((s, i) => groups[binOf(s)].push(segLL[i]));
+    groups.forEach((g, k) => segBins[k].setLatLngs(g));
     $('scrubinfo').textContent = `sun az ${d.azimuth}°, alt ${d.altitude}° · ${d.sun_pct}% of walkways sunny`;
   }
   if ($('showraster').checked) {
-    const url = `/api/overlay.png?date=${$('date').value}&time=${t}`;
-    const bb = meta.bbox, bounds = [[bb.south, bb.west], [bb.north, bb.east]];
-    if (rasterLayer) rasterLayer.setUrl(url); else rasterLayer = L.imageOverlay(url, bounds, {opacity: 1, interactive: false}).addTo(map);
+    // the raster covers the visible part of the study area (the server snaps the bounds; ask it which)
+    const v = map.getBounds(), q = `s=${v.getSouth()}&w=${v.getWest()}&n=${v.getNorth()}&e=${v.getEast()}`;
+    let bounds;
+    try { bounds = await getJSON(`/api/overlay_bounds?${q}`); } catch (e) { return; }  // view outside the area
+    if (seq !== scrubSeq) return;
+    const url = `/api/overlay.png?date=${$('date').value}&time=${t}&${q}`;
+    if (rasterLayer) { rasterLayer.setUrl(url); rasterLayer.setBounds(L.latLngBounds(bounds)); }
+    else rasterLayer = L.imageOverlay(url, bounds, {opacity: 1, interactive: false}).addTo(map);
   }
 }
 const scheduleShade = () => { clearTimeout(scrubTimer); scrubTimer = setTimeout(refreshShade, 120); };
@@ -230,6 +251,7 @@ $('date').onchange = async () => { $('depart').value = ''; await loadMeta($('dat
 $('quick').onchange = async () => { if (!$('quick').value) return; $('depart').value = ''; await loadMeta($('quick').value); scheduleShade(); if (startM && endM) plan(); };
 $('scrubber').oninput = scheduleShade;
 $('showmap').onchange = () => { if ($('showmap').checked) { segLayer.addTo(map); scheduleShade(); } else map.removeLayer(segLayer); };
+map.on('moveend', () => { if ($('showraster').checked) scheduleShade(); });
 $('showraster').onchange = () => { if ($('showraster').checked) scheduleShade(); else if (rasterLayer) { map.removeLayer(rasterLayer); rasterLayer = null; } };
 
 (async () => {

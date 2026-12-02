@@ -76,3 +76,22 @@
   this time**" (plus "almost every walkway here is in shade now" when the route is under 5% sun), or "Sun
   preference is 0: showing the shortest route" at w = 0. Tests: `test_same_as_shortest_flag`,
   `test_page_explains_identical_routes`; the message function was also run in node.
+
+## Step 1 — new study area ✅
+- **Final bbox: lat 42.329–42.370, lon −71.140 to −71.068** (prompt: 42.330–42.366). Moved the south edge 1 km
+  lower so it doesn't cut through Brookline Village (Station St / Washington St junction is at 42.3326) and the north edge
+  0.004° higher so Lower Allston reaches the river along Harvard Stadium and the Anderson Bridge (river bank
+  ≈ 42.368). West edge −71.140 runs through Allston/Union Square-Brighton Ave; east edge unchanged (Arlington St,
+  all of Back Bay kept). The box also contains Fenway/Kenmore, Longwood, Mission Hill and the western South End; these
+  are Boston, so they are included as well.
+- **Clipped to Boston + Brookline**: the rectangle also contains the Cambridge bank (MIT, Cambridgeport). The walk
+  network is clipped to the union of the Boston and Brookline municipal boundaries (OSM admin_level 8) inside the box,
+  so river bridges end mid-river. The page draws that outline (`data/study_area.geojson`, `/api/meta.outline`).
+- **Raster grid** (`config.GRID_*`): E 322880–330030, N 4687720–4693530 (EPSG:6348), 7150 × 5810 = 41.5 M cells at 1 m
+  (6.9× the prototype's 6.0 M). Buffers beyond the bbox: **800 m west** (= MAX_RAY_DIST; 917 m at the NW corner because UTM is
+  rotated), **650 m south** (the Dec sunset azimuth of ~218° sends an 800 m ray 630 m south, which covers the SW side), **450 m north**
+  (the Jun azimuth of ~303°: 440 m north, NW side), and **300 m east**.
+- Riverside paths: the OSM walk filter drops `highway=cycleway`, and parts of the Dr. Paul Dudley White path, the
+  Esplanade and the Muddy River/Fenway paths are tagged that way. `fetch_osm.py` now also pulls cycleways that don't forbid
+  pedestrians; the network builder keeps the shared-use ones (see Step 2).
+- Page: title, starting view fitted to the new bbox, dashed study-area outline instead of the rectangle.

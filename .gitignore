@@ -12,3 +12,10 @@ data/fallback/
 data/sunmap/
 data/network/
 *.log
+data/old_backbay/
+# OSM extracts for the expanded area are ~30 MB: re-download with `python -m scripts.fetch_osm`
+data/osm_walk.graphml
+data/osm_buildings.gpkg
+data/osm_streets.gpkg
+data/osm_towns.gpkg
+data/lidar_coverage.npz

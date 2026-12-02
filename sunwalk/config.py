@@ -8,18 +8,23 @@ STATIC = ROOT / "static"
 
 TZ = "America/New_York"
 
-# Study area (WGS84). See DECISIONS.md.
-BBOX = dict(south=42.344, north=42.356, west=-71.092, east=-71.068)
-CENTER = (42.350, -71.080)  # lat, lon (used for sun position)
+# Study area (WGS84). See DECISIONS.md ("Expansion"). Back Bay + Fenway/Kenmore + BU Charles River campus
+# + Allston (incl. Lower Allston up to the river) + North Brookline (Coolidge Corner, Beacon St, Brookline
+# Village). The walk network is clipped to Boston + Brookline inside this box (no Cambridge).
+BBOX = dict(south=42.329, north=42.370, west=-71.140, east=-71.068)
+CENTER = (42.3495, -71.104)  # lat, lon (used for sun position)
+# The original Back Bay prototype box (kept for reference / regression checks).
+BBOX_BACKBAY = dict(south=42.344, north=42.356, west=-71.092, east=-71.068)
 
 # Projected CRS for all geometry work: NAD83(2011) / UTM 19N (matches the 2021 3DEP LiDAR).
 CRS = "EPSG:6348"
 
-# Raster grid (1 m) in CRS coordinates: study area + buffer so shadows cast from outside
-# the bbox (mostly from the west at sunset) are captured. LiDAR tiles cover E 327000-330000,
-# N 4689000-4692000.
-GRID_XMIN, GRID_XMAX = 327200.0, 330000.0
-GRID_YMIN, GRID_YMAX = 4689650.0, 4691800.0
+# Raster grid (1 m) in CRS coordinates: study box + buffer so shadows cast from outside it are caught.
+# The bbox spans E 323682-329725, N 4688377-4693076. Buffers: 800 m (= MAX_RAY_DIST) on the west, where the
+# sun sets; 650 m south (Dec sunset azimuth ~218 deg: an 800 m ray goes 630 m south); 450 m north (Jun
+# azimuth ~303 deg: 440 m north); 300 m east (no late-day sun from the east). 7150 x 5810 cells.
+GRID_XMIN, GRID_XMAX = 322880.0, 330030.0
+GRID_YMIN, GRID_YMAX = 4687720.0, 4693530.0
 RES = 1.0
 
 OBSERVER_HEIGHT = 1.5      # m above DTM

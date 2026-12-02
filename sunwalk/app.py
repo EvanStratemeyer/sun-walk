@@ -17,6 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from . import area
 from . import sunmap as sunmap_mod
 from .config import BBOX, CENTER, STATIC, TZ, canopy_transmittance
 from .geo import to_lonlat, to_xy
@@ -72,7 +73,7 @@ def route(req: RouteRequest):
     _ts(date, req.depart_time)
     for p in (req.start, req.end):
         if not (BBOX["south"] - 0.003 <= p[0] <= BBOX["north"] + 0.003 and BBOX["west"] - 0.003 <= p[1] <= BBOX["east"] + 0.003):
-            raise HTTPException(400, "start/end must be inside the Back Bay study area")
+            raise HTTPException(400, "start/end must be inside the study area (Back Bay, Fenway, BU, Allston, North Brookline)")
     try:
         return st["router"].route(tuple(req.start), tuple(req.end), date, req.depart_time, req.sun_weight)
     except ValueError as e:
@@ -84,7 +85,7 @@ def meta(date: str | None = None):
     st = state()
     d = _parse_date(date)
     ss = sunset(d)
-    return {"bbox": BBOX, "center": CENTER, "date": d, "sunset": ss.strftime("%H:%M"),
+    return {"bbox": BBOX, "center": CENTER, "outline": area.outline_latlng(), "date": d, "sunset": ss.strftime("%H:%M"),
             "default_depart": (ss - pd.Timedelta(minutes=60)).strftime("%H:%M"),
             "precomputed_dates": sunmap_mod.available_dates(), "K": st["router"].K,
             "data_source": st["model"].source, "canopy_transmittance": canopy_transmittance(int(d[5:7])),
@@ -124,17 +125,40 @@ def sun(date: str | None = None, time: str = Query(..., description="HH:MM")):
             "sun_pct": round(float(np.average(s, weights=st["net"].length)) * 100, 1)}
 
 
-# M5: semi-transparent shade raster on a lat/lon-aligned grid (so it sits right on Leaflet).
+# M5: semi-transparent shade raster on a lat/lon-aligned grid (so it sits right on Leaflet). The study area
+# is now ~25x the original prototype, so the image covers only the requested view (clamped to the bbox and
+# snapped to a 0.0005 deg grid so nearby views share the cache), at ~2.2 m or coarser, max ~1400 px a side.
 OVERLAY_RES_DEG = (0.00002, 0.000027)  # ~2.2 m in lat and lon
+OVERLAY_SNAP = 0.0005
+OVERLAY_MAX_PX = 1400
+
+
+def overlay_bounds_for(s=None, w=None, n=None, e=None) -> tuple[float, float, float, float]:
+    """Requested view clamped to the bbox and snapped outward to the cache grid: (s, w, n, e)."""
+    import math
+    B = BBOX
+    s = B["south"] if s is None else max(s, B["south"])
+    n = B["north"] if n is None else min(n, B["north"])
+    w = B["west"] if w is None else max(w, B["west"])
+    e = B["east"] if e is None else min(e, B["east"])
+    if s >= n or w >= e:
+        raise HTTPException(400, "view does not overlap the study area")
+    q = OVERLAY_SNAP
+    s, w = max(math.floor(s / q) * q, B["south"]), max(math.floor(w / q) * q, B["west"])
+    n, e = min(math.ceil(n / q) * q, B["north"]), min(math.ceil(e / q) * q, B["east"])
+    return round(s, 6), round(w, 6), round(n, 6), round(e, 6)
 
 
 @lru_cache(maxsize=64)
-def _overlay_png(date: str, hhmm: str) -> bytes:
+def _overlay_png(date: str, hhmm: str, bounds: tuple) -> bytes:
     from PIL import Image
     st = state()
-    s, n, w, e = BBOX["south"], BBOX["north"], BBOX["west"], BBOX["east"]
-    rows, cols = int(round((n - s) / OVERLAY_RES_DEG[0])), int(round((e - w) / OVERLAY_RES_DEG[1]))
-    lats = n - (np.arange(rows) + 0.5) * (n - s) / rows   # image exactly spans the bbox
+    s, w, n, e = bounds
+    rows = int(round((n - s) / OVERLAY_RES_DEG[0]))
+    cols = int(round((e - w) / OVERLAY_RES_DEG[1]))
+    f = max(1.0, max(rows, cols) / OVERLAY_MAX_PX)
+    rows, cols = max(1, int(rows / f)), max(1, int(cols / f))
+    lats = n - (np.arange(rows) + 0.5) * (n - s) / rows   # image exactly spans the bounds
     lons = w + (np.arange(cols) + 0.5) * (e - w) / cols
     LON, LAT = np.meshgrid(lons, lats)
     x, y = to_xy(LON.ravel(), LAT.ravel())
@@ -152,16 +176,22 @@ def _overlay_png(date: str, hhmm: str) -> bytes:
 
 
 @app.get("/api/overlay.png")
-def overlay(date: str | None = None, time: str = Query(...)):
+def overlay(date: str | None = None, time: str = Query(...), s: float | None = None, w: float | None = None,
+            n: float | None = None, e: float | None = None):
+    """Shade raster for the view (s, w, n, e in degrees; default: whole study area). The image spans exactly
+    `overlay_bounds_for(s, w, n, e)`, also returned in the X-Bounds header as "s,w,n,e"."""
     d = _parse_date(date)
     _ts(d, time)
     hhmm = time[:5]
-    return Response(_overlay_png(d, hhmm), media_type="image/png", headers={"Cache-Control": "max-age=3600"})
+    b = overlay_bounds_for(s, w, n, e)
+    return Response(_overlay_png(d, hhmm, b), media_type="image/png",
+                    headers={"Cache-Control": "max-age=3600", "X-Bounds": ",".join(map(str, b))})
 
 
 @app.get("/api/overlay_bounds")
-def overlay_bounds():
-    return [[BBOX["south"], BBOX["west"]], [BBOX["north"], BBOX["east"]]]
+def overlay_bounds(s: float | None = None, w: float | None = None, n: float | None = None, e: float | None = None):
+    b = overlay_bounds_for(s, w, n, e)
+    return [[b[0], b[1]], [b[2], b[3]]]
 
 
 # ------------------------------------------------------------------ static page

@@ -53,3 +53,15 @@ Choices made while building unattended, newest at the bottom of each section.
 - **Step 0 slider: no code bug found**, so no regression test of a fix; added the `same_as_shortest` flag + page
   message instead. The early saturation of the slider (no change above w ≈ 0.25) is left as-is because the spec
   defines cost as linear in w; documented as a known issue.
+- **Bbox 42.329–42.370 / −71.140 to −71.068** (slightly larger than asked: whole Brookline Village, Lower Allston to the
+  river bank). Network clipped to Boston ∪ Brookline (no Cambridge: not asked for, and it would add ~5 km² of MIT/
+  Cambridgeport). Fenway, Longwood, Mission Hill and the western South End/Roxbury edge fall inside the box and are kept.
+- **Raster buffers** 800 m W / 650 m S / 450 m N / 300 m E. These follow from where an 800 m ray can go between the December
+  (az ~218°) and June (az ~303°) sunset azimuths. Rays still leaving the raster count as unobstructed, as before.
+- `CENTER` (sun position point) moved to the middle of the new box (42.3495, −71.104). Across 6 km the sun's azimuth changes by
+  <0.05° and sunset by a few seconds, so a single point is still fine.
+- Large OSM extracts (walk graph 22 MB, buildings 7 MB) are no longer tracked in git (`.gitignore`); `study_area.geojson`
+  (1 kB) is.
+- **Page at 10× the segments**: walkways are drawn as 4 multi-polylines (shade, and sun ≥50/75/90%) on one canvas and regrouped per
+  scrub, instead of one Leaflet layer per segment. The shadow raster covers only the visible part of the area (snapped to a
+  0.0005° grid, ≤1400 px a side) and refreshes on pan/zoom.
