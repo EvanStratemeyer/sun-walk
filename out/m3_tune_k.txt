@@ -1,0 +1,15 @@
+K tuning: 60 OD pairs x 3 dates x 2 departures (sunset-120, sunset-60), w=1, no detour guard
+      median_ratio  p95_ratio  max_ratio  over_1p6  mean_sun  mean_sun_shortest  mean_gain_pts
+K                                                                                             
+0.6          1.002      1.047      1.119     0.000    16.804             10.885          5.919
+1.0          1.004      1.062      1.205     0.000    17.820             10.885          6.935
+2.0          1.010      1.130      1.372     0.000    19.505             10.885          8.620
+4.0          1.015      1.183      1.383     0.000    20.664             10.885          9.779
+8.0          1.022      1.240      1.463     0.000    21.586             10.885         10.701
+12.0         1.023      1.258      1.463     0.000    21.936             10.885         11.051
+20.0         1.023      1.295      1.513     0.000    22.294             10.885         11.409
+30.0         1.024      1.308      1.665     0.006    22.508             10.885         11.623
+50.0         1.024      1.312      1.665     0.006    22.609             10.885         11.724
+
+rule: largest K with no sampled route over 1.6x  ->  K = 20.0
+(at query time the router additionally halves the effective weight if a route exceeds 1.6x; K*w <= 0.6 is provably within 1.6x)
