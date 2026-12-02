@@ -35,20 +35,25 @@ CASES = [
 
 
 def main():
+    render_cases(CASES, PLACES, "m4_route_", "m4_routes.txt")
+
+
+def render_cases(cases, places, prefix, txtname, weights=(0.0, 0.5, 1.0)):
+    PLACES = places
     client = TestClient(app)
     st = state()
     model = st["model"]
     lines = []
-    for key, a, b, date, before in CASES:
+    for key, a, b, date, before in cases:
         ss = pd.Timestamp(client.get(f"/api/meta?date={date}").json()["sunset"])
         dep = (pd.Timestamp(f"{date} {ss:%H:%M}") - pd.Timedelta(minutes=before)).strftime("%H:%M")
         res = {}
-        for w in (0.0, 0.5, 1.0):
+        for w in weights:
             res[w] = client.post("/route", json={"start": PLACES[a], "end": PLACES[b], "date": date,
                                                  "depart_time": dep, "sun_weight": w}).json()
         R, S = res[1.0]["route"], res[1.0]["shortest"]
         txt = (f"{key}: {a} -> {b}, {date} depart {dep} (sunset {res[1.0]['sunset']})\n"
-               + "".join(f"   w={w:.1f}: {r['route']['distance_m']:7.0f} m, {r['route']['time_min']:5.1f} min, "
+               + "".join(f"   w={w:.2f}: {r['route']['distance_m']:7.0f} m, {r['route']['time_min']:5.1f} min, "
                          f"{r['route']['sun_pct']:5.1f}% sun\n" for w, r in res.items())
                + f"   shortest: {S['distance_m']:.0f} m, {S['sun_pct']:.1f}% sun\n")
         print(txt); lines.append(txt)
@@ -56,7 +61,7 @@ def main():
         # ---- picture
         pts = np.array([p for s in R["segments"] + S["segments"] for p in s["c"]])
         x, y = to_xy(pts[:, 1], pts[:, 0])
-        pad = 120
+        pad = 120 if max(x) - min(x) < 2500 else 200
         x0, x1, y0, y1 = min(x) - pad, max(x) + pad, min(y) - pad, max(y) + pad
         res_m = 2.0
         X, Y = np.meshgrid(np.arange(x0, x1, res_m), np.arange(y1, y0, -res_m))
@@ -85,9 +90,9 @@ def main():
                      f"sunny route (w=1, gold=sun/grey=shade): {R['distance_m']:.0f} m, {R['sun_pct']:.0f}% sun   |   "
                      f"shortest (blue): {S['distance_m']:.0f} m, {S['sun_pct']:.0f}% sun", fontsize=11)
         plt.tight_layout()
-        plt.savefig(OUT / f"m4_route_{key}.png", dpi=90)
+        plt.savefig(OUT / f"{prefix}{key}.png", dpi=90 if max(x) - min(x) < 2500 else 70)
         plt.close(fig)
-    (OUT / "m4_routes.txt").write_text("\n".join(lines))
+    (OUT / txtname).write_text("\n".join(lines))
 
 
 if __name__ == "__main__":

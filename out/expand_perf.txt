@@ -1,0 +1,13 @@
+server cold start (rasters + network + router): 5.3 s
+GET /api/segments: first 599 ms, then median 9 ms
+   payload 5.5 MB JSON, 1.1 MB gzipped
+GET /api/sun (precomputed date, in window): first 37 ms, then median 18 ms
+GET /api/sun (outside the stored window: 2 on-demand slices): first 350 ms
+GET /api/sun (new date: builds the whole sun map): first 2641 ms
+GET /api/overlay.png (whole area, 1400 px): first 1254 ms
+GET /api/overlay.png (a ~1 km view): first 143 ms
+POST /route 1.9 km BU -> Coolidge Corner, depart 17:26 (in window): first 39 ms, then median 30 ms
+POST /route 1.9 km BU -> Coolidge Corner, depart 15:30 (outside window, first use): first 1069 ms, then median 29 ms
+POST /route 4.8 km Allston -> Copley, depart 17:26 (in window): first 76 ms, then median 84 ms
+POST /route 4.8 km Allston -> Copley, depart 15:30 (outside window, first use): first 1085 ms, then median 68 ms
+peak RSS of this process: 1086 MB

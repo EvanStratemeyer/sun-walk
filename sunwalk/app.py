@@ -11,7 +11,7 @@ from functools import lru_cache
 
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -27,7 +27,7 @@ from .router import Router
 from .sun import sun_position, sunset
 
 app = FastAPI(title="Sun Walk", version="0.1")
-app.add_middleware(GZipMiddleware, minimum_size=1000)
+app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=5)  # level 9 cost ~130 ms per /api/sun
 
 _state: dict = {}
 _lock = threading.Lock()
@@ -93,7 +93,11 @@ def meta(date: str | None = None):
 
 
 @lru_cache(maxsize=1)
-def _segments_payload():
+def _segments_payload() -> tuple[bytes, bytes]:
+    """(JSON, gzipped JSON) of all segments, built once: ~96k segments is 5.5 MB of JSON, and letting FastAPI
+    re-encode it on every request took >2 s."""
+    import gzip
+    import json
     net = state()["net"]
     lon, lat = to_lonlat(net.geom_xy[:, 0], net.geom_xy[:, 1])
     lat = np.round(lat, 6); lon = np.round(lon, 6)
@@ -101,13 +105,17 @@ def _segments_payload():
     for i in range(net.n_seg):
         a, b = net.geom_off[i], net.geom_off[i + 1]
         out.append([v for pair in zip(lat[a:b].tolist(), lon[a:b].tolist()) for v in pair])
-    return {"segments": out, "kind": net.kind.tolist()}
+    raw = json.dumps({"segments": out, "kind": net.kind.tolist()}, separators=(",", ":")).encode()
+    return raw, gzip.compress(raw, 6)
 
 
 @app.get("/api/segments")
-def segments():
+def segments(request: Request):
     """All walkway segments as flat [lat, lon, lat, lon, ...] arrays (index = segment id)."""
-    return _segments_payload()
+    raw, gz = _segments_payload()
+    if "gzip" in request.headers.get("accept-encoding", ""):
+        return Response(gz, media_type="application/json", headers={"Content-Encoding": "gzip", "Vary": "Accept-Encoding"})
+    return Response(raw, media_type="application/json")
 
 
 @app.get("/api/sun")
@@ -119,10 +127,12 @@ def sun(date: str | None = None, time: str = Query(..., description="HH:MM")):
     sm = st["router"].sunmap(d)
     s = sm.at(t)
     sp = sun_position(t)
-    return {"date": d, "time": t.strftime("%H:%M"), "azimuth": round(float(sp.azimuth.iloc[0]), 1),
+    import json
+    body = {"date": d, "time": t.strftime("%H:%M"), "azimuth": round(float(sp.azimuth.iloc[0]), 1),
             "altitude": round(float(sp.altitude.iloc[0]), 2), "sunset": sm.sunset.strftime("%H:%M"),
             "sun": np.round(np.asarray(s) * 100).astype(int).tolist(),
             "sun_pct": round(float(np.average(s, weights=st["net"].length)) * 100, 1)}
+    return Response(json.dumps(body, separators=(",", ":")), media_type="application/json")  # skip jsonable_encoder
 
 
 # M5: semi-transparent shade raster on a lat/lon-aligned grid (so it sits right on Leaflet). The study area

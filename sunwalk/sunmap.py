@@ -64,12 +64,15 @@ class SunMap:
         if path.exists():
             z = np.load(path)
             self.times = z["times"].astype(np.int64)
-            self.sun = z["sun"].astype(np.float32) / 255.0
-            self.precomputed = True
+            self.sun_u8 = np.ascontiguousarray(z["sun"])     # (T, S) uint8, kept compact in memory
+            self.precomputed = self.sun_u8.shape[1] == net.n_seg
+            if not self.precomputed:  # stale file from an older network
+                self.times = np.zeros(0, np.int64)
         else:
-            self.times = np.zeros(0, np.int64)
-            self.sun = np.zeros((0, net.n_seg), np.float32)
             self.precomputed = False
+        if not self.precomputed:
+            self.times = np.zeros(0, np.int64)
+            self.sun_u8 = np.zeros((0, net.n_seg), np.uint8)
         self._extra: dict[int, np.ndarray] = {}
         self.sunset = sunset(self.date)
 
@@ -92,16 +95,56 @@ class SunMap:
         if len(T) and T[0] <= ts <= T[-1]:
             i = int(np.searchsorted(T, ts, side="right") - 1)
             if i >= len(T) - 1:
-                return self.sun[-1]
+                return self.row(len(T) - 1)
             f = (ts - T[i]) / (T[i + 1] - T[i])
-            return self.sun[i] * (1 - f) + self.sun[i + 1] * f
+            return self.row(i) * np.float32(1 - f) + self.row(i + 1) * np.float32(f)
         step = SUNMAP_STEP_MIN * 60
         lo = ts - ts % step
         a, b = self._slice_exact(lo), self._slice_exact(lo + step)
         f = (ts - lo) / step
         return a * (1 - f) + b * f
 
+    @property
+    def sun(self) -> np.ndarray:
+        """All stored slices as float32 (T, S) sun fractions (scripts/analysis)."""
+        return self.sun_u8.astype(np.float32) * np.float32(1 / 255)
+
+    def row(self, i: int) -> np.ndarray:
+        """Stored slice i as float32 sun fractions."""
+        return self.sun_u8[i].astype(np.float32) * np.float32(1 / 255)
+
     def slices(self, t_start: int, t_end: int, step: int = 60):
-        """Precompute a stack of per-minute slices over [t_start, t_end] for the router."""
+        """Stack of per-minute slices over [t_start, t_end] (for plots / analysis)."""
         ts = np.arange(t_start, t_end + step, step, dtype=np.int64)
         return ts, np.stack([self.at(t) for t in ts])
+
+    def knots(self, t_start: int, t_end: int):
+        """Sun-map knots covering [t_start, t_end] for the router: (times float64 (k,), values float32 (k, S)).
+
+        Inside the stored window these are the stored 5-minute rows; outside it, 5-minute clock-aligned
+        slices computed on demand. Values between knots are linearly interpolated by the router, which
+        reproduces `at()` inside the stored window.
+        """
+        step = SUNMAP_STEP_MIN * 60
+        T = self.times
+        ts, rows = [], []
+        lo = int(t_start) - int(t_start) % step
+        hi = int(t_end) - int(t_end) % step + step
+        if len(T):
+            for t in range(lo, min(hi, int(T[0]) - 1) + 1, step):        # before the stored window
+                ts.append(t); rows.append(self._slice_exact(t))
+            i0 = max(int(np.searchsorted(T, t_start, side="right")) - 1, 0)
+            i1 = min(int(np.searchsorted(T, t_end, side="left")), len(T) - 1)
+            if T[i1] >= t_start - step and T[i0] <= t_end + step:
+                for i in range(i0, i1 + 1):
+                    ts.append(int(T[i])); rows.append(self.row(i))
+            first_after = int(T[-1]) - int(T[-1]) % step + step
+            for t in range(max(lo, first_after), hi + 1, step):          # after the stored window
+                ts.append(t); rows.append(self._slice_exact(t))
+        else:
+            for t in range(lo, hi + 1, step):
+                ts.append(t); rows.append(self._slice_exact(t))
+        order = np.argsort(ts, kind="stable")
+        kt = np.asarray(ts, np.float64)[order]
+        kv = np.stack([rows[i] for i in order]).astype(np.float32, copy=False)
+        return kt, kv

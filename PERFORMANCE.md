@@ -1,5 +1,51 @@
 # Performance notes and scaling to all of Boston
 
+## Expanded area (Back Bay + BU + Allston + North Brookline), December 2026
+
+Same machine (Apple Silicon, 10 cores, 16 GB). Study area ~27 km² of box (~25 km² clipped to Boston + Brookline),
+about 6.5× the walkway length and 7× the LiDAR of the prototype.
+
+| step | size | time |
+|---|---|---|
+| OSM fetch (`fetch_osm`) | walk graph 16.5 k nodes / 44 k edges, 24 k buildings, 7 k street centrelines | ~14 min (Overpass queueing) |
+| LiDAR → 1 m DSM/DTM (`build_terrain_lidar`) | 18,076 EPT nodes, 710 M points, 7150 × 5810 grid (41.5 M cells) | ~7 min (~3.5 GB cache), ~2–2.5 GB peak RAM |
+| Walk network (`network.build`) | 96,165 segments, 88,285 nodes, 939 km, 469,932 sample points | 14 s |
+| Sun map for one date | 25 times × 469,932 rays | 1.5–2.5 s |
+| Shade raster, whole bbox at 2 m | 7.1 M rays | 1.7 s |
+| Server cold start | rasters + network + router | ~5–6 s |
+| `POST /route` (in the stored window) | 1.9 km / 4.8 km walk | **~30 ms / ~70–85 ms** |
+| `POST /route` (departure outside the window, first use) | computes ~15 five-minute slices | ~1.1 s, then ~33 ms |
+| `GET /api/sun` | precomputed / outside window / new date | 19 ms / 0.5 s / 2.5 s |
+| `GET /api/overlay.png` | ~1 km view / whole area (1400 px) | 0.14 s / 1.3 s (then cached) |
+| `GET /api/segments` | 5.5 MB JSON, 1.1 MB gzipped (pre-serialised) | 0.7 s first, then 10 ms |
+| Server memory | three 166 MB float32 rasters + network + sun maps | ~1.0–1.1 GB peak RSS (incl. test client) |
+
+**Router: pure Python → numba** (`scripts/bench_router.py`, `out/expand_router_speed.txt`; full `/route` work,
+w = 0.5 and 1, 20 Mar sunset−90, 10 pairs per band, final 96 k-segment network):
+
+| shortest route | old pure-Python router (commit 3668171) | numba router |
+|---|---|---|
+| ~1.2 km | 88 ms median, 155 ms max | 8 ms median, 11 ms max |
+| ~3 km | **350 ms median, 427 ms max** (over the 300 ms target) | **26 ms median, 67 ms max** |
+
+Same route length in 39 of 40 queries. The exception (3,061 m vs 3,048 m, 31.8% vs 31.5% sun) is a near-tie tipped by the exact sun interpolation, not by pruning (same result with pruning off). What changed: binary-heap Dijkstra over the CSR adjacency in `@njit`. Sun is read from
+the sun map's 5-minute knots with exact linear interpolation, instead of a per-minute stack of full-network slices built
+per query (that alone was ~20–40 ms at this size). Labels that can't reach the destination within 1.6× the shortest
+distance (walked + straight line > bound + 20 m) are pruned, so the 1.6× guard rarely needs a re-search. The
+pure-Python search is kept (`Router._search_py`) and tested against the numba one.
+
+Other fixes needed at this scale: `/api/segments` is serialised and gzipped once (FastAPI re-encoding 96 k lists took
+2.3 s per call). The GZip middleware level went from 9 to 5 (level 9 cost 130 ms per `/api/sun`). The page draws walkways
+as 4 multi-polylines instead of 96 k layers. The overlay covers only the visible view.
+
+Memory notes: the rasters dominate the server (500 MB). The router only needs the network and the sun maps (stored as
+uint8 in memory now, 2.4 MB per date). The rasters are needed only for on-demand slices and overlays, so they could be
+memory-mapped or kept as int16 decimetres (half the size) if memory matters.
+
+---
+
+## Original Back Bay prototype
+
 Measured on the build machine (Apple Silicon laptop, numba parallel), Back Bay prototype.
 
 ## Current numbers

@@ -161,6 +161,9 @@ def build(model=None, log=print) -> Network:
     G.remove_edges_from(drop)
     log(f"excluded {len(drop)} directed OSM edges (busways, trunk roads without sidewalks, street-side cycle tracks)")
     G = ox.convert.to_undirected(ox.project_graph(G, to_crs=CRS))
+    drop, why = _separately_walked_roads(G)
+    G.remove_edges_from(drop)
+    log(f"dropped {len(drop)} road centrelines walked on separately mapped ways: {why}")
     G = G.subgraph(max(nx.connected_components(G), key=len)).copy()
 
     pos = {n: (d["x"], d["y"]) for n, d in G.nodes(data=True)}
@@ -326,6 +329,67 @@ def build(model=None, log=print) -> Network:
     log(f"network: {len(edges)} OSM ways ({len(offsets)} two-sided), {net.n_seg:,} segments, "
         f"{net.n_nodes:,} nodes, {len(smp_seg):,} sample points, {net.length.sum() / 1000:.1f} km")
     return net
+
+
+MAJOR_ROADS = {"primary", "secondary", "trunk", "primary_link", "secondary_link", "trunk_link"}
+# DCR parkways along the Charles with no sidewalks anywhere on the carriageway. OSM tags parts of them as plain
+# `primary` without foot/sidewalk tags, and in Lower Allston the river path is up to ~350 m away, so the geometric
+# rule below can't catch every piece. Pedestrians use the river paths and the mapped crossings (crossing nodes
+# stay in the graph when the carriageway is dropped).
+NO_SIDEWALK_PARKWAYS = {"Soldiers Field Road", "Storrow Drive", "James J. Storrow Memorial Drive"}
+
+
+def _separately_walked_roads(G):
+    """Road centrelines (would-be two-sided) whose pedestrians actually use separately mapped ways, but which
+    lack the `sidewalk=separate` tag that would have kept them out of the walk graph:
+      * parkway carriageways: a major road with no sidewalk tag running alongside a shared-use path
+        (cycleway/path with foot=designated) for >= 60% of its length, e.g. Soldiers Field Road beside the
+        Dr. Paul Dudley White path. Pedestrians aren't on the carriageway at all;
+      * roads whose both sides have a mapped footway within 12 m of the +-6 m side line for >= 60% of their
+        length (sidewalks mapped, tag missing): the synthetic sides would only duplicate them.
+    Returns (edge keys to drop, counts by reason)."""
+    from shapely import STRtree
+    from shapely.geometry import LineString as LS
+    shared, walk = [], []
+    for u, v, k, d in G.edges(keys=True, data=True):
+        if _is_two_sided(d) or _is_indoor(d):
+            continue
+        hw = set(_as_list(d.get("highway")))
+        if "crossing" in _as_list(d.get("footway")):
+            continue
+        g = d.get("geometry") or LS([(G.nodes[u]["x"], G.nodes[u]["y"]), (G.nodes[v]["x"], G.nodes[v]["y"])])
+        walk.append(g)
+        if hw & {"cycleway", "path", "footway"} and set(_as_list(d.get("foot"))) & {"designated"}:
+            shared.append(g)
+    t_shared, t_walk = STRtree(shared), STRtree(walk)
+
+    def near_frac(tree, geoms, line, dmax):
+        if line.is_empty or line.length == 0 or not len(geoms):
+            return 0.0
+        xs, ys = _sample(line, 8.0)
+        from shapely import points
+        pts = points(xs, ys)
+        idx, dist = tree.query_nearest(pts, max_distance=dmax, return_distance=True, all_matches=False)
+        return len(np.unique(idx[0])) / len(pts)
+
+    drop, why = [], {"parkway carriageway": 0, "sidewalks mapped separately": 0}
+    for u, v, k, d in G.edges(keys=True, data=True):
+        if not _is_two_sided(d):
+            continue
+        g = d.get("geometry") or LS([(G.nodes[u]["x"], G.nodes[u]["y"]), (G.nodes[v]["x"], G.nodes[v]["y"])])
+        if g.length < 20:
+            continue
+        hw = set(_as_list(d.get("highway")))
+        if _name(d) in NO_SIDEWALK_PARKWAYS:
+            drop.append((u, v, k)); why["parkway carriageway"] += 1
+            continue
+        no_sw_tag = not any(_as_list(d.get(t)) for t in ("sidewalk", "sidewalk:both", "sidewalk:left", "sidewalk:right"))
+        if hw & MAJOR_ROADS and no_sw_tag and near_frac(t_shared, shared, g, 40.0) >= 0.6:
+            drop.append((u, v, k)); why["parkway carriageway"] += 1
+            continue
+        if all(near_frac(t_walk, walk, g.offset_curve(sg * SIDE_OFFSET), 12.0) >= 0.6 for sg in (1, -1)):
+            drop.append((u, v, k)); why["sidewalks mapped separately"] += 1
+    return drop, why
 
 
 def _sample(line, spacing):

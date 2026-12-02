@@ -74,3 +74,20 @@ Choices made while building unattended, newest at the bottom of each section.
   `sidewalk=left/right` roads still get both synthetic sides (simplification).
 - The terrain build prefetches LiDAR in chunks of 256 nodes, so downloaded-but-undecoded tiles can't pile up in memory
   (7× more data than before).
+- **Roads walked on separately mapped ways are dropped from the walk graph** (found by a new test: Soldiers Field
+  Road had 2.8 km of synthetic "sidewalks" along the river). (a) Major roads with no sidewalk tag that run beside a
+  `foot=designated` path for ≥60% of their length (within 40 m) are parkway carriageways. (b) Soldiers Field Road and
+  Storrow Drive are named explicitly as DCR parkways without sidewalks (in Lower Allston the river path is up to
+  350 m from the carriageway, so (a) misses them). (c) Roads with a mapped footway within 12 m of *both* ±6 m side lines
+  for ≥60% of their length already have mapped sidewalks (missing `sidewalk=separate` tag), so synthetic sides would only
+  duplicate them. 19 + 320 centrelines dropped; network 102 k → 96 k segments. Crossing nodes stay, so mapped
+  crossings still connect.
+- **Router in numba**, with sun read from 5-minute sun-map knots by exact linear interpolation at each segment's
+  midpoint arrival time (the pure-Python version rounded to the minute and built a full per-minute stack per query), and
+  1.6×-ellipse pruning of labels (walked + straight line to destination > 1.6 × shortest + 20 m). The pruning
+  turns the 1.6× limit into a search constraint, so the halve-the-weight guard is now a fallback that rarely fires.
+  Results match the old router's route lengths in 39/40 benchmark queries (the other is a near-tie flipped by the finer sun interpolation); sun % differs by ≤0.3 pt.
+- Sun maps are held as uint8 in memory (2.4 MB per date instead of 9.6 MB float32).
+- `/api/segments` pre-serialised and pre-gzipped; GZip middleware at level 5 (level 9 took 130 ms per `/api/sun`).
+- **K = 4** for the expanded area: the same rule as M3 (largest tested K with no sampled w = 1 route over 1.6×), now with
+  starts stratified across five regions. Lower K also spreads the slider's effect over its whole range.

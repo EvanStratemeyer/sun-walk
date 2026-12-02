@@ -114,8 +114,9 @@
     parkway carriageways: the paths beside them are mapped), and **street-side cycle tracks** (a `highway=cycleway` named
     like a street, e.g. Mass Ave or Comm Ave, without `foot=designated`). Shared-use paths (`foot=designated`) stay.
   - Roads tagged `sidewalk=no` are now walked as one centreline instead of two synthetic sides.
-- **Network**: **102,016 segments, 93,004 nodes, 998 km of walkway, 499,753 sun sample points** (prototype: 14,951 / 145 km),
-  built in 12 s. Riverside paths are in: **9.4 km of the Dr. Paul Dudley White Path** (both banks inside Boston: Esplanade, BU,
+- **Network** (final, after the Step 3 parkway cleanup): **96,165 segments, 88,285 nodes, 939 km of walkway, 469,932 sun
+  sample points** (prototype: 14,951 / 145 km), built in 14 s. The first build had 102,016 segments / 998 km; the table
+  below is from that build. Riverside paths are in: **9.4 km of the Dr. Paul Dudley White Path** (both banks inside Boston: Esplanade, BU,
   Lower Allston), the Pierre Lallement path (Southwest Corridor), the Muddy River and Emerald Necklace paths.
 
   | area | km of walkway | synthetic street sides | mapped sidewalks/paths |
@@ -130,3 +131,35 @@
 - **Sun maps** rebuilt for all 14 previously precomputed dates (21st of every month, 2026-03-20, 2026-12-02): 25 slices ×
   102,016 segments, **1.5–2.5 s per date**, 0.5–0.9 MB each.
 - Git: the OSM extracts (now 22 MB + 7 MB + 2 MB) are gitignored and untracked; rasters, network and sun maps already were.
+
+## Step 3 — rebuild and retune ✅
+- Rebuilt terrain, network and the sun maps for all 14 previously precomputed dates (Step 2). A new test then caught
+  Soldiers Field Road with 2.8 km of synthetic "sidewalks". The fix drops road centrelines that pedestrians actually walk
+  beside on separately mapped ways: parkway carriageways next to shared-use paths (plus Soldiers Field Rd / Storrow Dr
+  named explicitly), and roads whose both sides already have mapped footways. That removed 339 centrelines; the network
+  went from 102 k to 96 k segments, and network and sun maps were rebuilt again.
+- **K retuned: K = 20 → 4** (`out/expand_tune_k.txt`, `data/router_k.json`). 100 OD pairs 400–2500 m apart, 20 starts in each
+  of Allston, BU/Kenmore, Back Bay, N. Brookline and the rest (Fenway/Longwood/...), × 3 dates × 2 departures, w = 1,
+  no guard. Same rule as before (largest K with no sampled route over 1.6×): at K = 4 the max is 1.36×, p95 1.19×, and mean
+  sun on route rises from 17.8% (shortest) to 30.0%. From K = 8 up, 0.2–0.7% of routes exceed 1.6× (max 1.63×). An
+  unstratified 80-pair run gave the same K = 4 (one route at 1.95× from K = 8).
+  - Why lower than Back Bay: the bigger area has long parallel alternatives (Comm Ave vs Beacon St vs the river path,
+    Brookline Ave vs the Riverway), so large K finds big sunny detours that the compact Back Bay grid never offered.
+  - Bonus for the Step 0 complaint: **the slider is far less front-loaded now.** In the same diagnostic
+    (`out/expand_diag_slider_k4.txt`) a pair gets 3.5 distinct routes over w ∈ {0, .1, .25, .5, 1} (2.1 before), and 29/36
+    pairs still change above w = 0.25 (2/36 at K = 20).
+  - The 1.6× guard is kept, and now also enforced inside the search by pruning (below).
+- **Router speed** (`out/expand_router_speed.txt`): the old pure-Python router took **~350 ms median / 427 ms max for a
+  3 km route** on the new graph (88 ms for 1.2 km), over the 300 ms target. The search moved to **numba**: heap Dijkstra
+  on CSR arrays, sun from the 5-minute sun-map knots with exact linear interpolation, labels pruned outside the 1.6× ellipse.
+  Now **~26 ms median / 67 ms max for 3 km**, 8 ms for 1.2 km. Same route length in 39/40 queries (one near-tie flipped by
+  the finer interpolation). Through the full HTTP stack: 30 ms (1.9 km), 70–85 ms (4.8 km). The pure-Python search
+  stays as `Router._search_py`; a test checks they agree.
+- Other scale fixes (`out/expand_perf.txt`): `/api/segments` pre-serialised (2.3 s → 9 ms per call), GZip level 9 → 5
+  (`/api/sun` 134 → 18 ms), sun maps kept as uint8, overlay limited to the visible view (0.14 s for a ~1 km view).
+  Server: ~5 s cold start, ~1 GB RSS (rasters 500 MB of it).
+- **Page**: starting view fits the new bbox; dashed outline of the study area (Boston + Brookline inside the box);
+  walkways drawn as 4 multi-polylines; overlay follows pan/zoom. Checked in node against real API responses with a
+  stubbed DOM/Leaflet: load → fitBounds to the box → 96,165 segments binned (86,400 shade / 9,765 sun at 15:12 on 2 Dec)
+  → two clicks → plan → stats filled → raster for the view → the "No sunnier route within 1.6× distance at this time"
+  message for an identical route. Still not clicked through in a real browser (sandbox: no local ports, no Chrome).

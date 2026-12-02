@@ -1,0 +1,46 @@
+K = 4.0
+
+=== 2026-12-02 depart 15:12 (sunset 16:12) ===
+pair  0 CHANGES | w=0.0: 3451 m, 6% sun (wk 0.00) | w=0.1: 3466 m, 10% sun (wk 0.40) | w=0.25: 3466 m, 10% sun (wk 1.00) | w=0.5: 3466 m, 10% sun (wk 2.00) | w=1.0: 3478 m, 10% sun (wk 4.00)
+pair  1 CHANGES | w=0.0: 3624 m, 26% sun (wk 0.00) | w=0.1: 3651 m, 32% sun (wk 0.40) | w=0.25: 3651 m, 32% sun (wk 1.00) | w=0.5: 3656 m, 32% sun (wk 2.00) | w=1.0: 3656 m, 32% sun (wk 4.00)
+pair  2 CHANGES | w=0.0: 2645 m, 3% sun (wk 0.00) | w=0.1: 2646 m, 3% sun (wk 0.40) | w=0.25: 2646 m, 3% sun (wk 1.00) | w=0.5: 2659 m, 4% sun (wk 2.00) | w=1.0: 2659 m, 4% sun (wk 4.00)
+pair  3 CHANGES | w=0.0: 3997 m, 32% sun (wk 0.00) | w=0.1: 3997 m, 32% sun (wk 0.40) | w=0.25: 3997 m, 32% sun (wk 1.00) | w=0.5: 3997 m, 32% sun (wk 2.00) | w=1.0: 4081 m, 34% sun (wk 4.00)
+pair  4 same    | w=0.0: 3313 m, 1% sun (wk 0.00) | w=0.1: 3313 m, 1% sun (wk 0.40) | w=0.25: 3313 m, 1% sun (wk 1.00) | w=0.5: 3313 m, 1% sun (wk 2.00) | w=1.0: 3313 m, 1% sun (wk 4.00)
+pair  5 CHANGES | w=0.0: 5443 m, 7% sun (wk 0.00) | w=0.1: 5452 m, 8% sun (wk 0.40) | w=0.25: 5482 m, 9% sun (wk 1.00) | w=0.5: 5482 m, 9% sun (wk 2.00) | w=1.0: 5486 m, 10% sun (wk 4.00)
+pair  6 CHANGES | w=0.0: 3558 m, 17% sun (wk 0.00) | w=0.1: 3565 m, 23% sun (wk 0.40) | w=0.25: 3565 m, 23% sun (wk 1.00) | w=0.5: 3565 m, 23% sun (wk 2.00) | w=1.0: 3565 m, 23% sun (wk 4.00)
+pair  7 CHANGES | w=0.0: 1750 m, 3% sun (wk 0.00) | w=0.1: 1750 m, 3% sun (wk 0.40) | w=0.25: 1753 m, 4% sun (wk 1.00) | w=0.5: 1753 m, 4% sun (wk 2.00) | w=1.0: 1800 m, 7% sun (wk 4.00)
+pair  8 same    | w=0.0: 853 m, 12% sun (wk 0.00) | w=0.1: 853 m, 12% sun (wk 0.40) | w=0.25: 853 m, 12% sun (wk 1.00) | w=0.5: 853 m, 12% sun (wk 2.00) | w=1.0: 853 m, 12% sun (wk 4.00)
+pair  9 CHANGES | w=0.0: 3181 m, 8% sun (wk 0.00) | w=0.1: 3186 m, 9% sun (wk 0.40) | w=0.25: 3186 m, 9% sun (wk 1.00) | w=0.5: 3225 m, 10% sun (wk 2.00) | w=1.0: 3225 m, 10% sun (wk 4.00)
+pair 10 same    | w=0.0: 966 m, 18% sun (wk 0.00) | w=0.1: 966 m, 18% sun (wk 0.40) | w=0.25: 966 m, 18% sun (wk 1.00) | w=0.5: 966 m, 18% sun (wk 2.00) | w=1.0: 966 m, 18% sun (wk 4.00)
+pair 11 same    | w=0.0: 1902 m, 36% sun (wk 0.00) | w=0.1: 1902 m, 36% sun (wk 0.40) | w=0.25: 1902 m, 36% sun (wk 1.00) | w=0.5: 1902 m, 36% sun (wk 2.00) | w=1.0: 1902 m, 36% sun (wk 4.00)
+-> slider changed the route for 8/12 pairs
+
+=== 2026-12-02 depart 13:30 (sunset 16:12) ===
+pair  0 CHANGES | w=0.0: 6264 m, 39% sun (wk 0.00) | w=0.1: 6348 m, 52% sun (wk 0.40) | w=0.25: 6360 m, 52% sun (wk 1.00) | w=0.5: 6573 m, 55% sun (wk 2.00) | w=1.0: 6940 m, 60% sun (wk 4.00)
+pair  1 CHANGES | w=0.0: 2232 m, 26% sun (wk 0.00) | w=0.1: 2251 m, 43% sun (wk 0.40) | w=0.25: 2494 m, 66% sun (wk 1.00) | w=0.5: 2688 m, 75% sun (wk 2.00) | w=1.0: 2688 m, 75% sun (wk 4.00)
+pair  2 CHANGES | w=0.0: 1472 m, 51% sun (wk 0.00) | w=0.1: 1478 m, 58% sun (wk 0.40) | w=0.25: 1512 m, 65% sun (wk 1.00) | w=0.5: 1512 m, 65% sun (wk 2.00) | w=1.0: 1512 m, 65% sun (wk 4.00)
+pair  3 CHANGES | w=0.0: 5042 m, 43% sun (wk 0.00) | w=0.1: 5067 m, 48% sun (wk 0.40) | w=0.25: 5078 m, 49% sun (wk 1.00) | w=0.5: 5129 m, 50% sun (wk 2.00) | w=1.0: 5281 m, 52% sun (wk 4.00)
+pair  4 CHANGES | w=0.0: 3770 m, 28% sun (wk 0.00) | w=0.1: 3819 m, 42% sun (wk 0.40) | w=0.25: 4042 m, 56% sun (wk 1.00) | w=0.5: 4068 m, 56% sun (wk 2.00) | w=1.0: 4138 m, 58% sun (wk 4.00)
+pair  5 CHANGES | w=0.0: 673 m, 70% sun (wk 0.00) | w=0.1: 676 m, 77% sun (wk 0.40) | w=0.25: 676 m, 77% sun (wk 1.00) | w=0.5: 676 m, 77% sun (wk 2.00) | w=1.0: 676 m, 77% sun (wk 4.00)
+pair  6 CHANGES | w=0.0: 4320 m, 46% sun (wk 0.00) | w=0.1: 4349 m, 51% sun (wk 0.40) | w=0.25: 4370 m, 52% sun (wk 1.00) | w=0.5: 4370 m, 52% sun (wk 2.00) | w=1.0: 4749 m, 60% sun (wk 4.00)
+pair  7 CHANGES | w=0.0: 6234 m, 39% sun (wk 0.00) | w=0.1: 6272 m, 42% sun (wk 0.40) | w=0.25: 6766 m, 59% sun (wk 1.00) | w=0.5: 6887 m, 61% sun (wk 2.00) | w=1.0: 6887 m, 61% sun (wk 4.00)
+pair  8 CHANGES | w=0.0: 4713 m, 48% sun (wk 0.00) | w=0.1: 4759 m, 56% sun (wk 0.40) | w=0.25: 4763 m, 56% sun (wk 1.00) | w=0.5: 4763 m, 56% sun (wk 2.00) | w=1.0: 4928 m, 59% sun (wk 4.00)
+pair  9 CHANGES | w=0.0: 6836 m, 34% sun (wk 0.00) | w=0.1: 6875 m, 42% sun (wk 0.40) | w=0.25: 6880 m, 42% sun (wk 1.00) | w=0.5: 7309 m, 48% sun (wk 2.00) | w=1.0: 7920 m, 54% sun (wk 4.00)
+pair 10 CHANGES | w=0.0: 1164 m, 48% sun (wk 0.00) | w=0.1: 1166 m, 60% sun (wk 0.40) | w=0.25: 1166 m, 60% sun (wk 1.00) | w=0.5: 1221 m, 65% sun (wk 2.00) | w=1.0: 1333 m, 71% sun (wk 4.00)
+pair 11 CHANGES | w=0.0: 1575 m, 29% sun (wk 0.00) | w=0.1: 1606 m, 51% sun (wk 0.40) | w=0.25: 1606 m, 51% sun (wk 1.00) | w=0.5: 1643 m, 54% sun (wk 2.00) | w=1.0: 1685 m, 56% sun (wk 4.00)
+-> slider changed the route for 12/12 pairs
+
+=== 2026-03-20 depart 17:16 (sunset 18:56) ===
+pair  0 CHANGES | w=0.0: 3176 m, 21% sun (wk 0.00) | w=0.1: 3242 m, 31% sun (wk 0.40) | w=0.25: 3252 m, 31% sun (wk 1.00) | w=0.5: 3272 m, 32% sun (wk 2.00) | w=1.0: 3611 m, 41% sun (wk 4.00)
+pair  1 CHANGES | w=0.0: 5741 m, 44% sun (wk 0.00) | w=0.1: 5832 m, 52% sun (wk 0.40) | w=0.25: 5840 m, 52% sun (wk 1.00) | w=0.5: 5841 m, 52% sun (wk 2.00) | w=1.0: 5900 m, 53% sun (wk 4.00)
+pair  2 CHANGES | w=0.0: 4030 m, 25% sun (wk 0.00) | w=0.1: 4117 m, 42% sun (wk 0.40) | w=0.25: 4149 m, 43% sun (wk 1.00) | w=0.5: 4194 m, 45% sun (wk 2.00) | w=1.0: 4227 m, 45% sun (wk 4.00)
+pair  3 CHANGES | w=0.0: 4974 m, 18% sun (wk 0.00) | w=0.1: 5007 m, 44% sun (wk 0.40) | w=0.25: 5007 m, 44% sun (wk 1.00) | w=0.5: 5066 m, 46% sun (wk 2.00) | w=1.0: 5441 m, 50% sun (wk 4.00)
+pair  4 CHANGES | w=0.0: 2616 m, 28% sun (wk 0.00) | w=0.1: 2686 m, 56% sun (wk 0.40) | w=0.25: 2686 m, 56% sun (wk 1.00) | w=0.5: 2688 m, 56% sun (wk 2.00) | w=1.0: 2887 m, 62% sun (wk 4.00)
+pair  5 CHANGES | w=0.0: 1117 m, 17% sun (wk 0.00) | w=0.1: 1120 m, 23% sun (wk 0.40) | w=0.25: 1120 m, 23% sun (wk 1.00) | w=0.5: 1138 m, 25% sun (wk 2.00) | w=1.0: 1162 m, 28% sun (wk 4.00)
+pair  6 CHANGES | w=0.0: 2830 m, 34% sun (wk 0.00) | w=0.1: 2835 m, 36% sun (wk 0.40) | w=0.25: 2853 m, 38% sun (wk 1.00) | w=0.5: 3051 m, 45% sun (wk 2.00) | w=1.0: 3059 m, 45% sun (wk 4.00)
+pair  7 CHANGES | w=0.0: 3428 m, 28% sun (wk 0.00) | w=0.1: 3428 m, 28% sun (wk 0.40) | w=0.25: 3814 m, 48% sun (wk 1.00) | w=0.5: 3814 m, 48% sun (wk 2.00) | w=1.0: 3874 m, 49% sun (wk 4.00)
+pair  8 CHANGES | w=0.0: 3702 m, 47% sun (wk 0.00) | w=0.1: 3710 m, 48% sun (wk 0.40) | w=0.25: 3801 m, 54% sun (wk 1.00) | w=0.5: 3801 m, 54% sun (wk 2.00) | w=1.0: 3803 m, 55% sun (wk 4.00)
+pair  9 CHANGES | w=0.0: 953 m, 17% sun (wk 0.00) | w=0.1: 953 m, 17% sun (wk 0.40) | w=0.25: 980 m, 24% sun (wk 1.00) | w=0.5: 1188 m, 48% sun (wk 2.00) | w=1.0: 1188 m, 48% sun (wk 4.00)
+pair 10 CHANGES | w=0.0: 3265 m, 21% sun (wk 0.00) | w=0.1: 3361 m, 39% sun (wk 0.40) | w=0.25: 3361 m, 39% sun (wk 1.00) | w=0.5: 3695 m, 52% sun (wk 2.00) | w=1.0: 3695 m, 52% sun (wk 4.00)
+pair 11 CHANGES | w=0.0: 3070 m, 11% sun (wk 0.00) | w=0.1: 3087 m, 28% sun (wk 0.40) | w=0.25: 3102 m, 29% sun (wk 1.00) | w=0.5: 3740 m, 50% sun (wk 2.00) | w=1.0: 3790 m, 51% sun (wk 4.00)
+-> slider changed the route for 12/12 pairs

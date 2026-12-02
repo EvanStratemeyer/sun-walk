@@ -22,6 +22,9 @@ class FakeSunMap:
         ts = np.arange(t0, t1 + step, step)
         return ts, np.tile(self.sun_vec, (len(ts), 1))
 
+    def knots(self, t0, t1):
+        return np.array([t0, t1], np.float64), np.tile(self.sun_vec, (2, 1))
+
 
 def two_route_net(detour=1.3):
     """A -> B directly (100 m, shady) or via C (100*detour m, sunny)."""
@@ -72,13 +75,17 @@ def test_w0_equals_shortest_path_real_network():
         if not G.has_edge(u, v) or G[u][v]["w"] > l:
             G.add_edge(int(u), int(v), w=float(l))
     rng = np.random.default_rng(1)
-    for _ in range(5):
+    for _ in range(25):
         a, b = rng.choice(r.snap_ids, 2)
         if not nx.has_path(G, a, b):
             continue
+        # search on node ids (several corner nodes of one intersection share a coordinate, so snapping a
+        # node's own lat/lon may pick a sibling corner)
+        cost, segs, _ = r._search(a, b, 0, np.array([0.0]), np.zeros((1, 1), np.float32), 0.0)
+        assert cost == pytest.approx(nx.shortest_path_length(G, a, b, weight="w"), abs=0.2)
+        assert float(net.length[segs].sum()) == pytest.approx(cost, abs=0.2)
         res = r.route(ll(net, a), ll(net, b), "2026-12-02", "15:00", 0.0)
-        assert res["route"]["distance_m"] == pytest.approx(nx.shortest_path_length(G, a, b, weight="w"), abs=0.2)
-        assert res["route"]["distance_m"] == res["shortest"]["distance_m"]
+        assert res["route"]["distance_m"] == res["shortest"]["distance_m"] and res["same_as_shortest"]
 
 
 def test_same_as_shortest_flag():

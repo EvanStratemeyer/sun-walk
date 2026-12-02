@@ -1,0 +1,25 @@
+K tuning (expanded area): 100 OD pairs x 3 dates x 2 departures (sunset-120, sunset-60), w=1, no detour guard
+pair starts by region: {'Allston': 20, 'BU / Kenmore': 20, 'Back Bay': 20, 'N. Brookline': 20, 'other (Fenway, Longwood, ...)': 20}
+      median_ratio  p95_ratio  max_ratio  over_1p6  mean_sun  mean_sun_shortest  mean_gain_pts
+K                                                                                             
+0.6          1.005      1.052      1.138     0.000    25.286             17.761          7.524
+1.0          1.010      1.086      1.166     0.000    26.844             17.761          9.083
+2.0          1.016      1.123      1.255     0.000    28.392             17.761         10.631
+4.0          1.029      1.186      1.358     0.000    30.030             17.761         12.269
+8.0          1.042      1.236      1.631     0.002    31.081             17.761         13.320
+12.0         1.045      1.266      1.631     0.003    31.454             17.761         13.693
+20.0         1.048      1.275      1.631     0.003    31.736             17.761         13.975
+30.0         1.050      1.296      1.631     0.003    31.985             17.761         14.224
+50.0         1.053      1.316      1.631     0.007    32.141             17.761         14.380
+
+rule: largest K with no sampled route over 1.6x  ->  K = 4.0
+(at query time the router additionally halves the effective weight if a route exceeds 1.6x; K*w <= 0.6 is provably within 1.6x)
+
+at K = 4.0, by start region:
+                               routes  max_ratio  mean_sun_shortest  mean_sun
+region                                                                       
+Allston                           120       1.36              28.26     41.32
+BU / Kenmore                      120       1.36              17.48     34.12
+Back Bay                          120       1.27              13.90     25.75
+N. Brookline                      120       1.31              14.01     20.61
+other (Fenway, Longwood, ...)     120       1.34              15.16     28.35

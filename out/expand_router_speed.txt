@@ -1,0 +1,13 @@
+Router speed on the expanded network (96,165 segments, 88,285 nodes), 2026-03-20 depart 17:26
+old = pure-Python router from commit 3668171 (per-minute slice stack, no pruning)
+new = numba Dijkstra, sun-map knots, labels pruned outside the 1.6x ellipse
+times are full /route work (snap, shortest, sun lookup, search incl. guard retries, JSON)
+
+             pairs  shortest_m  old_ms_median  old_ms_max  new_ms_median  new_ms_max  old_sun  new_sun
+band    w                                                                                             
+~1.2 km 0.5     10      1236.1           88.1       151.8            8.2        11.4     33.8     33.6
+        1.0     10      1236.1           88.2       154.5            8.7        11.3     37.2     37.1
+~3 km   0.5     10      3032.7          348.9       421.1           26.9        66.9     30.1     30.0
+        1.0     10      3032.7          352.3       427.4           25.5        29.9     31.1     31.0
+
+identical sunny-route distance in 98% of queries; mean sun new 32.9% vs old 33.0%
