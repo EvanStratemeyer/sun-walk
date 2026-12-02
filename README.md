@@ -1,114 +1,98 @@
-# Sun Walk — sunniest walking route around sunset (Back Bay, BU, Allston & North Brookline)
+# ☀ Sun Walk
 
-Pick a start, a destination, a date and a departure time. Sun Walk finds the route, including
-which side of the street to walk on, that keeps you in direct sun the longest. A slider sets how
-much extra distance you'll accept for sun (capped at 1.6× the shortest route). Shadows come from
-real USGS LiDAR (buildings and trees) ray-traced against the sun position for every minute of the walk.
+**Find the sunniest walking route** through Back Bay, Fenway & Kenmore, Boston University, Allston and North Brookline.
+Pick a start and a destination and Sun Walk picks the streets, and the side of the street, that keep you in the sun,
+using the real shadows of every building and tree.
 
-Area: Back Bay, Fenway/Kenmore, Boston University's Charles River campus, Allston (incl. Lower Allston to the river)
-and North Brookline (Coolidge Corner, Beacon St, Brookline Village): bbox lat 42.329–42.370, lon −71.140 to −71.068,
-clipped to Boston + Brookline (no Cambridge). Route planning only (no live navigation), walks to a destination only.
+**Open it:** `https://YOUR-USERNAME.github.io/sun-walk/` (see [DEPLOY.md](DEPLOY.md)). It's an installable web app:
+add it to your home screen and it works offline for the days you've opened.
 
-## Setup (macOS / Linux, Python ≥ 3.11)
+![Sun Walk on a phone: first open, and a planned route](out/deploy_mobile_mock.png)
 
-```bash
-cd sun-walk
-python3.12 -m venv .venv            # or python3.11
-.venv/bin/pip install -r requirements.txt
-```
+*Phone layout (390 × 844), drawn from the real walkway network, sun map and router output. A layout render, not a
+browser screenshot: the live app has OpenStreetMap tiles underneath. On 20 March at 17:00 the BU → Coolidge Corner walk
+gets 43% sun instead of 29% for 95 extra metres.*
 
-> If pip fails with `SSLCertVerificationError` (seen inside a sandbox), add `--use-deprecated=legacy-certs`.
+## How to use it
 
-## Build the data (about 25 minutes, needs internet once; ~4 GB of cache, ~2.5 GB RAM peak)
+1. Tap **◎ Use my location** (or tap the map) to set the start **A**, then tap the destination **B**.
+2. Choose **Shortest**, **Some sun** or **Max sun**. Some sun takes the cheap sunny detours, about 70% of the possible extra sun
+   for ~2.5% more distance on average (Max sun: ~8%). Max sun goes further but never beyond 1.6× the shortest distance.
+3. The route is drawn gold where you'll be in sun and grey in shade, over the shortest route in faded blue. The card
+   compares the two: distance, minutes, arrival time and % in sun.
+4. The time defaults to now (or, after sunset, an hour before tomorrow's sunset). Change the date and time to plan ahead:
+   any day of the year, from noon to sunset. Yellow lines show every walkway in sun at that moment.
 
-```bash
-# 1. OSM walking network (incl. riverside shared-use paths), buildings, street names, town boundaries
-#    (not committed: ~30 MB; Overpass can take 5-15 min)
-.venv/bin/python -m scripts.fetch_osm
+When there is nothing to gain (common near sunset in December) it says **"No sunnier route within 1.6× distance at this time"**.
 
-# 2. 1 m DSM + DTM from USGS 3DEP LiDAR (MA_CentralEastern_1_2021, Entwine point tiles on AWS)
-#    downloads ~18,000 LAZ octree nodes / 710 M points (cached in data/cache/ept/, ~3.5 GB), ~7 min;
-#    prints a per-250 m coverage check (only Charles River water is sparse)
-.venv/bin/python -m scripts.build_terrain_lidar
-#    fallback if LiDAR is unavailable: OSM buildings extruded on flat ground
-#    .venv/bin/python -m scripts.build_terrain_osm --use
+## How it works
 
-# 3. Walk network with both sides of the street (~15 s) + sun maps (~2 s per date: today, the 21st of every month)
-.venv/bin/python -m scripts.build_sunmap --rebuild-network
-.venv/bin/python -m scripts.build_sunmap --monthly 2026
+- **3D model.** USGS 3DEP airborne LiDAR (2021, ~15 points/m²) gives a 1 m surface of buildings, trees and ground over
+  ~40 km². Buildings finished after 2021 (BU's Center for Computing & Data Sciences, Raffles, The Lyra, …) are added from
+  OpenStreetMap heights.
+- **Walkways.** OpenStreetMap sidewalks, paths and crossings, plus both sides of streets whose sidewalks aren't mapped:
+  96,165 pieces of ~10 m, 939 km in total.
+- **Sun maps.** For every day of the year, every 10 minutes from noon to sunset, rays are traced from points every 2 m
+  along each walkway toward the sun (sun position by NREL SPA). Buildings block the sun fully. Tree crowns pass 60% of it
+  when bare (Nov–Apr) and 15% in leaf. Results are stored as 4-bit values in one ~0.5–1 MB file per day.
+- **Routing, on the phone.** A time-aware Dijkstra search with cost `length × (1 + w·K·shade)`, with the sun looked up at
+  the moment you'd reach each piece of walkway. Routes are capped at 1.6× the shortest. It runs in JavaScript in the
+  browser in a few milliseconds and matches the Python reference router exactly (automated test on 48 random walks).
+- **No server.** GitHub Pages serves static files; a service worker keeps the app, the network and the days you've
+  opened for offline use.
 
-# 4. (optional) re-tune the router's K (~15 min)
-.venv/bin/python -m scripts.tune_k
-```
+Details: [DECISIONS.md](DECISIONS.md) (every modelling choice), [PERFORMANCE.md](PERFORMANCE.md), [SUMMARY.md](SUMMARY.md).
 
-## Run the app
+## Credits and limits
 
-```bash
-.venv/bin/uvicorn sunwalk.app:app --port 8000
-```
+- Map data and walkways © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Map tiles: OpenStreetMap.
+- Buildings, trees and terrain: USGS 3D Elevation Program, `MA_CentralEastern_1_2021` LiDAR (public domain).
+- Sun position: pvlib (NREL SPA). Map library: Leaflet (BSD-2).
+- Limits: LiDAR from 2021 plus OSM-patched newer buildings; tree transparency is a guess; direct sun only (no reflections,
+  awnings or scaffolding); no Cambridge yet; mid-block crossings aren't checked for legality.
 
-Open **http://localhost:8000**.
+A fun personal project, not a navigation product. Watch the traffic, not the sun.
 
-1. Click the map for the start (A), click again for the destination (B). Drag the markers to adjust; a third click starts over.
-2. Pick a date (or a precomputed one from the list) and a departure time. The default is 60 min before sunset.
-3. Set the sun slider: 0 is the shortest route, 1 is the most sun within 1.6× the distance.
-4. Press **Plan walk**. The route is drawn gold where you'll be in sun and grey where in shade; the shortest route is the faded blue line underneath. The stats box compares the two.
-5. Drag the **shade preview** scrubber at the bottom to see every walkway's sun state for any minute. Tick "shadow raster" for a semi-transparent shadow overlay.
-
-Any date works. Dates without a precomputed sun map are computed on first use (~2.5 s); departures outside the
-precomputed sunset−2 h window compute their 5-minute slices on first use (~1 s per walk).
-When the sunny route comes out identical to the shortest one, the page says so ("No sunnier route within 1.6×
-distance at this time"). That's common in December, when almost every walkway is in shade.
-
-## API
-
-`POST /route`
-```json
-{"start": [42.3478, -71.0873], "end": [42.3521, -71.0706],
- "date": "2026-12-02", "depart_time": "14:42", "sun_weight": 1.0}
-```
-returns `route` and `shortest`, each with `segments` (lat/lon polyline, `sun` fraction, length, kind, street name),
-`distance_m`, `time_min`, `arrive`, `sun_pct`, `sun_m`, `shade_m`, plus `sunset`, `K`, the effective weight used,
-`max_detour` and `same_as_shortest`.
-
-Also: `GET /api/meta?date=`, `GET /api/segments`, `GET /api/sun?date=&time=HH:MM` (per-segment sun 0–100),
-`GET /api/overlay.png?date=&time=[&s=&w=&n=&e=]` (shadow raster for a view, default the whole bbox; the exact
-image bounds are in the `X-Bounds` header and `GET /api/overlay_bounds?s=&w=&n=&e=`).
-
-## Scripts producing the pictures in `out/`
-
-| command | output |
-|---|---|
-| `python -m scripts.m1_render [date] [min_before_sunset]` | `m1_backbay_shade.png/.html` (shade map, default today at sunset−60) |
-| `python -m scripts.m2_render <date>` | `m2_sunmap_<date>.png` (sun map over the window) |
-| `python -m scripts.sanity_m2 [dates]` | `m2_sanity.txt` (sun vs time; north vs south sidewalks) |
-| `python -m scripts.tune_k` | `m3_tune_k.txt`, `data/router_k.json` |
-| `python -m scripts.m4_demo` | `m4_route_*.png`, `m4_routes.txt` (example routes via the API) |
-| `python -m scripts.m5_render` | `m5_*.png` (monthly sun curves, shadow overlay) |
-| `python -m scripts.diag_slider` | slider check (`out/step0_diag_slider.txt`) |
-| `python -m scripts.expand_render` | `expand_shade.png` (whole area, 20 Mar sunset−60), `expand_route_*.png`, `expand_routes.txt` |
-| `python -m scripts.expand_sanity` | `expand_sanity.txt` (sun vs time by neighbourhood, street spot checks, routes × slider) |
-| `python -m scripts.bench_router` | `expand_router_speed.txt` (old pure-Python vs numba router) |
-| `python -m scripts.expand_perf` | `expand_perf.txt` (API timings, memory) |
-
-The `m1`–`m5` pictures are from the original Back Bay build and were not re-rendered.
-
-## Tests
+## Run it locally
 
 ```bash
-.venv/bin/python -m pytest -q
+python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
+
+# the static app exactly as published (any static file server works)
+cd site && python3 -m http.server 8000          # → http://localhost:8000
+
+# or the original FastAPI app (server-side routing, shadow raster overlay), which also serves the static app at /app/
+.venv/bin/uvicorn sunwalk.app:app --port 8000   # → http://localhost:8000 and http://localhost:8000/app/
+```
+
+The FastAPI app needs the rasters and network built locally (below); the static app only needs what's in `site/`.
+
+### Rebuilding the data (needs internet once, ~1 h, ~4 GB of cache)
+
+```bash
+.venv/bin/python -m scripts.fetch_osm                     # OSM walk network, buildings, streets, town outlines
+.venv/bin/python -m scripts.build_terrain_lidar           # 1 m DSM/DTM from USGS 3DEP LiDAR (~7 min)
+.venv/bin/python -m scripts.patch_buildings               # burn post-2021 OSM buildings into the DSM
+.venv/bin/python -m scripts.build_sunmap --rebuild-network --monthly 2026   # network + server sun maps
+.venv/bin/python -m scripts.build_site_data               # site/data: network.bin + 365 daily sun maps (~25 min)
+.venv/bin/python -m scripts.make_icons                    # app icons
+```
+
+### Tests
+
+```bash
+.venv/bin/python -m pytest -q        # Python tests, incl. the JS-vs-Python router check (needs node ≥ 18)
+node tests/js/page_smoke.js          # drives the page's JavaScript (load, locate, plan, switch day, offline)
+node tests/js/bench.js               # browser-router speed in node
 ```
 
 ## Layout
 
 ```
-sunwalk/  sun.py (pvlib) · shadow.py (numba ray marcher) · terrain.py · ept.py (LiDAR reader)
-          model.py (terrain + sun + tree season) · network.py (two-sided segment graph)
-          sunmap.py (precomputed sun fractions) · router.py (time-aware Dijkstra, numba) · app.py (FastAPI)
-          area.py (study-area outline)
-static/   index.html (Leaflet UI), vendor/leaflet
-scripts/  data builders, renders, tuning
-data/     study_area.geojson, router_k.json (committed); OSM extracts, rasters, network, sun maps, caches (generated)
+site/      the published app: index.html, js/core.js (data decoding + router), js/app.js (UI), sw.js,
+           manifest.webmanifest, icons/, vendor/leaflet, data/ (manifest.json, network.bin, sun/MM-DD.bin)
+sunwalk/   Python: sun position, LiDAR reader, ray marcher, walk network, sun maps, router, FastAPI app
+scripts/   data builders, renders, tuning and benchmarks
+tests/     pytest suite; tests/js/ node harnesses
+out/       renders and reports referenced from the docs
 ```
-
-See DECISIONS.md for the choices made, PROGRESS.md for milestone notes and SUMMARY.md for the overview.

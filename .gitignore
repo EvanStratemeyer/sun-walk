@@ -19,3 +19,9 @@ data/osm_buildings.gpkg
 data/osm_streets.gpkg
 data/osm_towns.gpkg
 data/lidar_coverage.npz
+# local caches / editor / OS noise
+node_modules/
+.DS_Store
+.cache/
+*.tmp
+# the published site in site/ IS tracked (including site/data); keep everything else in data/ out
