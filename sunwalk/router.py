@@ -288,13 +288,29 @@ class Router:
         t0 = int(pd.Timestamp(f"{pd.Timestamp(date).date()} {depart}").tz_localize(TZ).timestamp())
         src, ds = self.snap(*start)
         dst, dd = self.snap(*end)
+        best, sp, wk = self.route_nodes(src, dst, t0, sm.knots, w, max_detour)
+        sunset = sm.sunset
+        same = best.segs == sp.segs
+        return {
+            "date": sm.date, "depart": pd.Timestamp(t0, unit="s", tz="UTC").tz_convert(TZ).strftime("%H:%M"),
+            "sunset": sunset.strftime("%H:%M"), "sun_weight": w, "K": self.K, "effective_wk": wk,
+            "snap_m": [round(ds, 1), round(dd, 1)], "max_detour": max_detour,
+            # True when the sun-weighted search returned exactly the shortest path (the slider had
+            # nothing to trade at this time/place), so the page can say so instead of looking broken.
+            "same_as_shortest": bool(same),
+            "route": self._to_json(best, t0),
+            "shortest": self._to_json(sp, t0),
+        }
 
+    def route_nodes(self, src: int, dst: int, t0: float, knots, w: float, max_detour: float = MAX_DETOUR):
+        """Core of route() between two node ids. knots(t_start, t_end) -> (kt, kv) sun-map knots.
+        Returns (best Path, shortest Path, effective wk). The browser router (site/js/core.js) mirrors this."""
         dummy_t, dummy_v = np.array([float(t0)]), np.zeros((1, 1), np.float32)
         short = self._search(src, dst, t0, dummy_t, dummy_v, 0.0)
         if short is None:
             raise ValueError("no path between these points")
         horizon = short[0] / WALK_SPEED * max_detour * 1.15 + 120
-        kt, kv = sm.knots(t0, int(t0 + horizon))
+        kt, kv = knots(t0, int(t0 + horizon))
         sp = self._evaluate(short[1], short[2], t0, kt, kv, short[0])
         # labels that can't reach the destination within max_detour x shortest are pruned in the search
         bound = max_detour * sp.dist + BOUND_SLACK if max_detour < 10 else 0.0
@@ -314,18 +330,7 @@ class Router:
                 best = sp
                 break
             wk = max(wk / 2, max_detour - 1)
-        sunset = sm.sunset
-        same = best.segs == sp.segs
-        return {
-            "date": sm.date, "depart": pd.Timestamp(t0, unit="s", tz="UTC").tz_convert(TZ).strftime("%H:%M"),
-            "sunset": sunset.strftime("%H:%M"), "sun_weight": w, "K": self.K, "effective_wk": wk,
-            "snap_m": [round(ds, 1), round(dd, 1)], "max_detour": max_detour,
-            # True when the sun-weighted search returned exactly the shortest path (the slider had
-            # nothing to trade at this time/place), so the page can say so instead of looking broken.
-            "same_as_shortest": bool(same),
-            "route": self._to_json(best, t0),
-            "shortest": self._to_json(sp, t0),
-        }
+        return best, sp, wk
 
     def _to_json(self, p: Path, t0) -> dict:
         net = self.net
