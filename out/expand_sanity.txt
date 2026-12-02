@@ -1,0 +1,65 @@
+# 1. Walkway sun (% of walkway length, direct beam) vs minutes before sunset, by neighbourhood
+
+2026-03-20 (sunset 18:56)
+                                                 -120 min  -90 min  -60 min  -30 min  -10 min  +0 min
+Allston (135 km)                                     49.1     40.7     29.2     14.2      1.4     0.0
+BU / Kenmore (34 km)                                 36.0     28.0     17.4      5.8      0.3     0.0
+Back Bay (110 km)                                    32.6     23.3     12.6      4.3      1.9     0.0
+North Brookline (229 km)                             28.4     18.6      8.8      1.4      0.0     0.0
+rest of Boston (Fenway, Longwood, ...) (432 km)      36.4     26.9     16.2      4.9      0.4     0.0
+WHOLE AREA                                           35.8     26.5     15.9      5.3      0.6     0.0
+
+2026-06-21 (sunset 20:24)
+                                                 -120 min  -90 min  -60 min  -30 min  -10 min  +0 min
+Allston (135 km)                                     35.6     26.6     16.7      5.0      0.3     0.0
+BU / Kenmore (34 km)                                 25.4     17.5      8.5      1.9      0.8     0.0
+Back Bay (110 km)                                    11.1      6.5      3.7      2.0      0.6     0.0
+North Brookline (229 km)                             11.8      6.4      2.4      0.2      0.0     0.0
+rest of Boston (Fenway, Longwood, ...) (432 km)      24.3     16.8      9.0      2.0      0.1     0.0
+WHOLE AREA                                           21.4     14.5      7.9      2.0      0.2     0.0
+
+2026-12-02 (sunset 16:12)
+                                                 -120 min  -90 min  -60 min  -30 min  -10 min  +0 min
+Allston (135 km)                                     40.1     31.8     21.7      9.5      0.7     0.0
+BU / Kenmore (34 km)                                 22.4     16.2      7.7      2.3      0.1     0.0
+Back Bay (110 km)                                    14.5     12.7      6.9      1.8      0.5     0.0
+North Brookline (229 km)                             19.0     11.7      4.7      0.5      0.0     0.0
+rest of Boston (Fenway, Longwood, ...) (432 km)      29.5     23.0     13.8      4.0      0.6     0.0
+WHOLE AREA                                           26.5     20.0     11.7      3.6      0.4     0.0
+
+-> sun falls toward sunset in every neighbourhood on every date (checked: never rises by >0.5 pt between samples)
+
+# 2. Spot checks: % of the street's walkways in sun (side by side), sunset-120 .. sunset
+
+Comm Ave through BU: 3332 m north side, 3014 m south side
+  2026-03-20: -120min az250 alt21: N   63% / S   34% | -60min az261 alt10: N   38% / S   17% | -30min az266 alt5: N   21% / S    3% | -10min az269 alt1: N    0% / S    0%
+  2026-06-21: -120min az284 alt20: N   31% / S   54% | -60min az294 alt9: N    9% / S   25% | -30min az298 alt4: N    1% / S    1% | -10min az302 alt1: N    0% / S    0%
+  2026-12-02: -120min az218 alt16: N   40% / S   19% | -60min az230 alt8: N   15% / S    3% | -30min az235 alt4: N    2% / S    0% | -10min az239 alt1: N    0% / S    0%
+
+Beacon St in Brookline: 5300 m north side, 5716 m south side
+  2026-03-20: -120min az250 alt21: N   43% / S   45% | -60min az261 alt10: N   15% / S   34% | -30min az266 alt5: N    2% / S    8% | -10min az269 alt1: N    0% / S    0%
+  2026-06-21: -120min az284 alt20: N   14% / S   30% | -60min az294 alt9: N    1% / S    5% | -30min az298 alt4: N    0% / S    0% | -10min az302 alt1: N    0% / S    0%
+  2026-12-02: -120min az218 alt16: N   39% / S   13% | -60min az230 alt8: N   14% / S    5% | -30min az235 alt4: N    0% / S    0% | -10min az239 alt1: N    0% / S    0%
+
+Harvard Ave in Allston: 1433 m east side, 1399 m west side
+  2026-03-20: -120min az250 alt21: E   59% / W   32% | -60min az261 alt10: E   20% / W   16% | -30min az266 alt5: E    3% / W    1% | -10min az269 alt1: E    0% / W    0%
+  2026-06-21: -120min az284 alt20: E   52% / W   19% | -60min az294 alt9: E   13% / W    8% | -30min az298 alt4: E    1% / W    0% | -10min az302 alt1: E    0% / W    0%
+  2026-12-02: -120min az218 alt16: E   43% / W   19% | -60min az230 alt8: E   14% / W   12% | -30min az235 alt4: E    6% / W    5% | -10min az239 alt1: E    0% / W    0%
+
+# 3. Routes through POST /route (distance m, % in sun; shortest in brackets)
+2026-03-20 dep 17:26 (sunset-90) BU (Marsh Plaza) -> Coolidge Corner [1868 m, 19%]
+   w=0.0: 1868 m 19% =shortest | w=0.1: 1894 m 30% | w=0.25: 1894 m 30% | w=0.5: 1894 m 30% | w=1.0: 2123 m 42%
+2026-03-20 dep 17:26 (sunset-90) Allston (Harvard & Brighton Aves) -> Back Bay (Copley Sq) [4760 m, 8%]
+   w=0.0: 4760 m 8% =shortest | w=0.1: 4854 m 38% | w=0.25: 4859 m 38% | w=0.5: 4915 m 40% | w=1.0: 5260 m 44%
+2026-06-21 dep 18:24 (sunset-120) BU (Marsh Plaza) -> Coolidge Corner [1868 m, 13%]
+   w=0.0: 1868 m 13% =shortest | w=0.1: 1894 m 20% | w=0.25: 1894 m 20% | w=0.5: 2177 m 37% | w=1.0: 2177 m 37%
+2026-06-21 dep 18:24 (sunset-120) Allston (Harvard & Brighton Aves) -> Back Bay (Copley Sq) [4760 m, 28%]
+   w=0.0: 4760 m 28% =shortest | w=0.1: 4785 m 30% | w=0.25: 4817 m 32% | w=0.5: 5130 m 39% | w=1.0: 5308 m 42%
+2026-12-02 dep 15:12 (sunset-60) BU (Marsh Plaza) -> Coolidge Corner [1868 m, 6%]
+   w=0.0: 1868 m 6% =shortest | w=0.1: 1868 m 6% | w=0.25: 1868 m 6% | w=0.5: 1868 m 6% | w=1.0: 1868 m 6%
+2026-12-02 dep 15:12 (sunset-60) Allston (Harvard & Brighton Aves) -> Back Bay (Copley Sq) [4760 m, 1%]
+   w=0.0: 4760 m 1% =shortest | w=0.1: 4824 m 7% | w=0.25: 4824 m 7% | w=0.5: 4824 m 7% | w=1.0: 4824 m 7%
+2026-12-02 dep 13:42 (sunset-150) BU (Marsh Plaza) -> Coolidge Corner [1868 m, 30%]
+   w=0.0: 1868 m 30% =shortest | w=0.1: 1888 m 45% | w=0.25: 1904 m 48% | w=0.5: 2067 m 56% | w=1.0: 2067 m 56%
+2026-12-02 dep 13:42 (sunset-150) Allston (Harvard & Brighton Aves) -> Back Bay (Copley Sq) [4760 m, 12%]
+   w=0.0: 4760 m 12% =shortest | w=0.1: 4895 m 45% | w=0.25: 4895 m 45% | w=0.5: 4918 m 46% | w=1.0: 5771 m 58%

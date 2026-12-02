@@ -1,0 +1,27 @@
+mar_bu_to_coolidge: BU (Marsh Plaza) -> Coolidge Corner, 2026-03-20 depart 17:26 (sunset 18:56)
+   w=0.00:    1868 m,  23.1 min,  19.3% sun
+   w=0.25:    1894 m,  23.4 min,  30.4% sun
+   w=0.50:    1894 m,  23.4 min,  30.4% sun
+   w=1.00:    2123 m,  26.2 min,  42.2% sun
+   shortest: 1868 m, 19.3% sun
+
+mar_allston_to_copley: Allston (Harvard & Brighton Aves) -> Copley Square, 2026-03-20 depart 17:26 (sunset 18:56)
+   w=0.00:    4760 m,  58.8 min,   8.4% sun
+   w=0.25:    4859 m,  60.0 min,  38.4% sun
+   w=0.50:    4915 m,  60.7 min,  39.9% sun
+   w=1.00:    5260 m,  64.9 min,  44.0% sun
+   shortest: 4760 m, 8.4% sun
+
+jun_lowerallston_to_esplanade: Lower Allston (Western Ave) -> Esplanade (Hatch Shell), 2026-06-21 depart 18:24 (sunset 20:24)
+   w=0.00:    6044 m,  74.6 min,  24.0% sun
+   w=0.25:    6219 m,  76.8 min,  38.7% sun
+   w=0.50:    6269 m,  77.4 min,  39.6% sun
+   w=1.00:    6269 m,  77.4 min,  39.6% sun
+   shortest: 6044 m, 24.0% sun
+
+dec_brooklinevillage_to_kenmore: Brookline Village -> Kenmore Square, 2026-12-02 depart 14:12 (sunset 16:12)
+   w=0.00:    2775 m,  34.3 min,  46.6% sun
+   w=0.25:    2775 m,  34.3 min,  46.8% sun
+   w=0.50:    2898 m,  35.8 min,  52.3% sun
+   w=1.00:    2941 m,  36.3 min,  53.5% sun
+   shortest: 2775 m, 46.6% sun

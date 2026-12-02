@@ -163,3 +163,34 @@
   stubbed DOM/Leaflet: load → fitBounds to the box → 96,165 segments binned (86,400 shade / 9,765 sun at 15:12 on 2 Dec)
   → two clicks → plan → stats filled → raster for the view → the "No sunnier route within 1.6× distance at this time"
   message for an identical route. Still not clicked through in a real browser (sandbox: no local ports, no Chrome).
+
+## Step 4 — checks ✅
+- **Tests: 38 pass** (`pytest -q`). New `tests/test_expansion.py` covers: raster buffers ≥ 800 m west; 9 places snap
+  within 30 m (BU Marsh Plaza, Kenmore, Harvard & Brighton Aves, Packard's Corner, Coolidge Corner, Brookline Village,
+  Lower Allston riverside, Esplanade, Copley); ≥ 5 km of the Dr. Paul Dudley White path and no synthetic sidewalks on
+  Storrow Dr / Soldiers Field Rd; BU→Coolidge, Allston→Copley, Brookline Village→Kenmore at w = 0/0.5/1 (≤ 1.6×, sun ≥
+  shortest, w = 0 identical); numba = Python search; sun-map knots reproduce `SunMap.at`; sun falls toward sunset east and
+  west; `/api/meta` outline and view overlay. Updated: the old w = 0 test used snapping to pick nodes, but corner nodes of
+  one intersection share a coordinate, so it now searches by node id (and checks route() separately). No other test
+  hard-coded the old area. (`test_route_rejects_outside_area` uses a point far outside both.)
+- **Sanity (`out/expand_sanity.txt`)**
+  - ✅ **Sun drops toward sunset everywhere**: every neighbourhood on 20 Mar, 21 Jun and 2 Dec decreases monotonically to
+    0 at sunset. Whole area, 20 Mar: 35.8% → 26.5% → 15.9% → 5.3% → 0.6% → 0 at sunset−120/−90/−60/−30/−10/0. Allston is the
+    sunniest (49% at −120 in March: low buildings, wide roads, the river). North Brookline is the shadiest (28%: mature street
+    trees, and in June 12%).
+  - ✅ **Comm Ave through BU** (3.3 km north side / 3.0 km south side of walkways): Dec −60 N 15% / S 3%, Mar −60 N 38% / S 17%,
+    Jun −60 N 9% / S 25%. Same pattern as Back Bay's Comm Ave: north side sunnier while the sun is south of the street axis.
+  - ✅ **Beacon St in Brookline** (runs ~WSW, so the sun crosses its axis earlier): Dec −120 N 39% / S 13%; Mar −60 N 15% / S 34%;
+    Jun N 14% / S 30%. Consistent geometry (south side lit once the sun is north of the axis).
+  - ✅ **Harvard Ave in Allston** (N–S): the east sidewalk (west-facing, sun over the low west-side buildings) is sunnier on
+    every date: Mar −120 E 59% / W 32%, Dec −120 E 43% / W 19%.
+  - ✅ **Routes at several slider values** (K = 4, ≤ 1.6× in all):
+    - BU → Coolidge Corner, 20 Mar sunset−90: 1868 m 19% sun (w=0) → 1894 m 30% (w=0.1–0.5) → 2123 m 42% (w=1).
+    - Allston → Copley, 20 Mar sunset−90: 4760 m 8% → 4854 m 38% (0.1) → 4915 m 40% (0.5) → 5260 m 44% (1).
+    - Same pairs 21 Jun sunset−120: 13% → 20% → 37% and 28% → 30% → 32% → 39% → 42%.
+    - 2 Dec sunset−60 (today): BU → Coolidge is **identical at every w** (6% sun, nothing to trade; the page says so);
+      Allston → Copley 1% → 7% for +64 m. At 2 Dec 13:42 the same pairs gain 30% → 56% and 12% → 58%.
+- **Pictures**: `out/expand_shade.png` (whole area, 20 Mar 17:56 = sunset−60, sun az 261° alt 10°, 16% of 939 km of
+  walkways sunny; the river, Comm Ave/Beacon St/Pike corridors and Allston's open blocks are lit, and Longwood's towers
+  throw long shadows east). Routes: `out/expand_route_mar_bu_to_coolidge.png`, `..._mar_allston_to_copley.png`,
+  `..._jun_lowerallston_to_esplanade.png`, `..._dec_brooklinevillage_to_kenmore.png`; numbers in `out/expand_routes.txt`.
